@@ -3,6 +3,8 @@
     ViewData["Title"] = "Sales Quotation";
 }
 
+@Html.AntiForgeryToken()
+
 <div id="listView">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
@@ -52,7 +54,7 @@
                             <th>Quotation No</th>
                             <th>Date</th>
                             <th>Customer</th>
-                            <th>Grand Total</th>
+                            <th class="text-end">Grand Total</th>
                             <th>Status</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
@@ -64,7 +66,7 @@
                                 <td class="fw-bold text-primary">@q.QuotationNumber</td>
                                 <td>@q.QuotationDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@q.Customer?.CustomerName</td>
-                                <td class="fw-bold text-dark">₹@q.GrandTotal.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@q.GrandTotal.ToString("N2")</td>
                                 @{
                                     var statusBadgeClass = q.Status switch
                                     {
@@ -76,8 +78,12 @@
                                     };
                                 }
                                 <td><span class="badge @statusBadgeClass">@q.Status</span></td>
-                                <td class="text-center no-print">
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
+                                        @if (q.Status != "Converted" && q.Status != "Cancelled")
+                                        {
+                                            <button class="btn btn-sm btn-outline-success" onclick="convertQuotationToOrder(@q.Id)" title="Convert to Sales Order"><i class="fa-solid fa-cart-plus"></i></button>
+                                        }
                                         <button class="btn btn-sm btn-outline-danger" onclick="deleteQuotation(@q.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </td>
@@ -98,43 +104,60 @@
 
     <div class="card shadow-sm border-0">
         <div class="card-body p-4">
-            <form id="quotationForm">
-                <input type="hidden" id="Id" name="Id" value="0" />
+            <form asp-controller="Sales" asp-action="SaveQuotation" method="post" id="quotationForm">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+                <input type="hidden" asp-for="Form!.Id" id="Id" value="0" />
                 
                 <div class="row g-3 mb-4">
                     <div class="col-12 col-sm-6 col-md-3">
-                        <label class="form-label fw-semibold text-dark">Quotation Number <span class="text-danger">*</span></label>
+                        <label asp-for="Form!.QuotationNumber" class="form-label fw-semibold text-dark">Quotation Number <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-hashtag text-muted"></i></span>
-                            <input type="text" id="QuotationNumber" class="form-control border-start-0 fw-bold" required readonly />
+                            <input asp-for="Form!.QuotationNumber" id="QuotationNumber" class="form-control border-start-0 fw-bold" required readonly />
                         </div>
+                        <span asp-validation-for="Form!.QuotationNumber" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-3">
-                        <label class="form-label fw-semibold text-dark">Quotation Date <span class="text-danger">*</span></label>
+                        <label asp-for="Form!.QuotationDate" class="form-label fw-semibold text-dark">Quotation Date <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-regular fa-calendar text-muted"></i></span>
-                            <input type="date" id="QuotationDate" class="form-control border-start-0" required value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <input asp-for="Form!.QuotationDate" type="date" id="QuotationDate" class="form-control border-start-0" required />
                         </div>
+                        <span asp-validation-for="Form!.QuotationDate" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-3">
-                        <label class="form-label fw-semibold text-dark">Customer <span class="text-danger">*</span></label>
-                        <select id="CustomerId" class="form-select select2" required>
+                        <label asp-for="Form!.CustomerId" class="form-label fw-semibold text-dark">Customer <span class="text-danger">*</span></label>
+                        <select asp-for="Form!.CustomerId" id="CustomerId" class="form-select select2" required>
                             <option value="">Select Customer</option>
                             @foreach (var c in Model.Customers)
                             {
                                 <option value="@c.Id">@c.CustomerName (@c.CustomerCode)</option>
                             }
                         </select>
+                        <span asp-validation-for="Form!.CustomerId" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-3">
-                        <label class="form-label fw-semibold text-dark">Status <span class="text-danger">*</span></label>
-                        <select id="Status" class="form-select" required>
+                        <label asp-for="Form!.Salesperson" class="form-label fw-semibold text-dark">Salesperson</label>
+                        <select asp-for="Form!.Salesperson" id="Salesperson" class="form-select select2">
+                            <option value="">Select Salesperson</option>
+                            @foreach (var sp in Model.Salespersons)
+                            {
+                                <option value="@sp.EmployeeName">@sp.EmployeeName (@sp.EmployeeCode)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.Salesperson" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-3">
+                        <label asp-for="Form!.Status" class="form-label fw-semibold text-dark">Status <span class="text-danger">*</span></label>
+                        <select asp-for="Form!.Status" id="Status" class="form-select" required>
                             <option value="Draft">Draft</option>
                             <option value="Pending">Pending</option>
                             <option value="Sent">Sent</option>
                             <option value="Accepted">Accepted</option>
                             <option value="Rejected">Rejected</option>
                         </select>
+                        <span asp-validation-for="Form!.Status" class="text-danger small mt-1 d-block"></span>
                     </div>
                 </div>
 
@@ -142,7 +165,7 @@
 
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="m-0 fw-bold text-dark"><i class="fa-solid fa-list-check me-2 text-primary"></i> Line Items</h5>
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addRow()"><i class="fa-solid fa-plus me-1"></i> Add Item Row</button>
+                    <button type="button" class="btn btn-add-line-item shadow-xs" onclick="addRow()"><i class="fa-solid fa-plus"></i> Add Line Item</button>
                 </div>
 
                 <div class="table-responsive mb-4">
@@ -166,8 +189,9 @@
 
                 <div class="d-flex justify-content-between flex-wrap gap-3 mb-4">
                     <div class="flex-grow-1 w-100" style="max-width: 500px;">
-                        <label class="form-label fw-semibold text-dark">Notes / Terms</label>
-                        <textarea id="Notes" class="form-control" rows="3" placeholder="Quotation terms & conditions..."></textarea>
+                        <label asp-for="Form!.Notes" class="form-label fw-semibold text-dark">Notes / Terms</label>
+                        <textarea asp-for="Form!.Notes" id="Notes" class="form-control" rows="3" placeholder="Quotation terms & conditions..."></textarea>
+                        <span asp-validation-for="Form!.Notes" class="text-danger small mt-1 d-block"></span>
                     </div>
                     
                     <div class="summary-calc-card text-end ms-auto shadow-sm">
@@ -197,6 +221,7 @@
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         var productsList = @Json.Serialize(Model.ProductLookups);
         if (productsList) {
@@ -218,9 +243,10 @@
             $('#listView').hide();
             $('#formView').show();
             $('#quotationForm')[0].reset();
-            $('#QuotationNumber').val("QT-" + Date.now().toString().slice(-6));
+            $('#QuotationNumber').val(window.generateDocumentNumber("QT"));
             $('#itemsTable tbody').empty();
             $('#CustomerId').val('').trigger('change');
+            $('#Salesperson').val('').trigger('change');
             $('#Status').val('Draft');
             $('#WithGST').prop('checked', false);
             $('.gst-column').hide();
@@ -278,7 +304,7 @@
                         <input type="text" class="form-control total-input" value="0.00" readonly />
                     </td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)"><i class="fa-solid fa-trash"></i></button>
+                        <button type="button" class="btn btn-delete-row" onclick="removeRow(this)" title="Delete Row"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
             `;
@@ -302,6 +328,7 @@
                 $row.find('.total-input').val((existingItem.quantity * existingItem.rate).toFixed(2));
             }
         }
+        window.addRow = addRow;
 
         function removeRow(btn) {
             $(btn).closest('tr').remove();
@@ -425,9 +452,10 @@
                 quotationNumber: $('#QuotationNumber').val(),
                 quotationDate: $('#QuotationDate').val(),
                 customerId: parseInt(customerId),
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
+                salesperson: $('#Salesperson').val() || null,
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
                 status: $('#Status').val(),
                 items: items,
                 withGST: $('#WithGST').is(':checked')
@@ -465,6 +493,37 @@
                 id: id,
                 rowElement: '#row-' + id,
                 message: 'Do you want to delete this quotation?'
+            });
+        }
+
+        function convertQuotationToOrder(id) {
+            Swal.fire({
+                title: 'Convert Quotation to Sales Order?',
+                text: 'This will generate a new Sales Order from this quotation.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Yes, convert it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/Sales/ConvertQuotationToOrder/' + id,
+                        type: 'POST',
+                        success: function(res) {
+                            if (res && res.success) {
+                                ErpApp.notify(res.message || 'Quotation converted successfully.', 'success');
+                                setTimeout(function() { window.location.href = '/Sales/Order'; }, 800);
+                            } else {
+                                ErpApp.notify(res.message || 'Failed to convert quotation.', 'error');
+                            }
+                        },
+                        error: function(xhr) {
+                            var msg = xhr.responseJSON?.message || 'Failed to convert quotation.';
+                            ErpApp.notify(msg, 'error');
+                        }
+                    });
+                }
             });
         }
     </script>

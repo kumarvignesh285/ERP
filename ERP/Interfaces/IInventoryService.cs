@@ -6,7 +6,7 @@ public interface IInventoryService
 {
     // Stock Opening
     Task<List<Product>> GetProductsForOpeningStockAsync();
-    Task UpdateOpeningStockAsync(int productId, decimal quantity);
+    Task UpdateOpeningStockAsync(int productId, decimal quantity, int? warehouseId = null);
 
     // Stock Transfer
     Task<List<StockTransfer>> GetStockTransfersAsync();
@@ -25,4 +25,7 @@ public interface IInventoryService
     Task<PhysicalStockVerification?> GetPhysicalStockVerificationByIdAsync(int id);
     Task<PhysicalStockVerification> SavePhysicalStockVerificationAsync(PhysicalStockVerification verification);
     Task<(bool Success, string Message)> DeletePhysicalStockVerificationAsync(int id);
+
+    // Warehouse Stock Calculation
+    Task<decimal> GetWarehouseStockAsync(int productId, int warehouseId);
 }

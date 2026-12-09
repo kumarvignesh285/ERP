@@ -1,6 +1,9 @@
 @model IEnumerable<ERP.Models.Product>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
 @{
     ViewData["Title"] = "Stock Opening Register";
+    var warehouses = (ViewBag.Warehouses as List<ERP.Models.Warehouse>) ?? new List<ERP.Models.Warehouse>();
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
 }
 
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -12,6 +15,31 @@
     <div class="alert alert-success">@TempData["Success"]</div>
 }
 
+@if (barcodeSettings.EnableBarcodeModule)
+{
+    <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2.5 px-3">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-6">
+                    <div class="input-group input-group-sm">
+                        <span class="input-group-text bg-primary text-white"><i class="fa-solid fa-barcode me-1"></i> Find Item by Barcode</span>
+                        <input type="text" id="openingBarcodeInput" class="form-control font-monospace fw-bold"
+                               placeholder="Scan barcode to jump directly to product opening stock (F2)..." autocomplete="off" />
+                        <button type="button" class="btn btn-primary" id="btnOpeningScanLocate"><i class="fa-solid fa-search me-1"></i> Locate</button>
+                        @if (barcodeSettings.EnableCameraScanning)
+                        {
+                            <button type="button" class="btn btn-outline-dark" id="btnOpeningCameraScan" title="Camera Scan"><i class="fa-solid fa-camera"></i></button>
+                        }
+                    </div>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <span id="openingScanFeedback" class="small text-muted fw-semibold">Scan a product barcode to focus its opening quantity box</span>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
 <div class="card">
     <div class="card-body">
         <div class="table-responsive">
@@ -20,10 +48,9 @@
                     <tr>
                         <th>Product Code</th>
                         <th>Product Name</th>
-                        <th>Default Warehouse</th>
                         <th>Unit</th>
-                        <th>Current Stock</th>
-                        <th>Opening Stock</th>
+                        <th class="text-end">Current Stock</th>
+                        <th>Opening Stock & Warehouse</th>
                         <th class="w-200px text-center no-print">Action</th>
                     </tr>
                 </thead>
@@ -33,18 +60,31 @@
                         <tr>
                             <td class="fw-bold">@p.ProductCode</td>
                             <td class="fw-semibold">@p.ProductName</td>
-                            <td>@p.Warehouse?.WarehouseName</td>
                             <td>@p.Unit?.UnitSymbol</td>
-                            <td>@p.CurrentStock</td>
+                            <td class="text-end fw-semibold">@p.CurrentStock</td>
                             <td>
-                                <form asp-action="SaveStockOpening" method="post" class="d-flex align-items-center gap-2 m-0 stock-opening-form">
+                                <form asp-controller="Inventory" asp-action="SaveStockOpening" method="post" class="d-flex align-items-center gap-2 m-0 stock-opening-form">
                                     <input type="hidden" name="productId" value="@p.Id" />
+                                    <select name="warehouseId" class="form-select form-select-sm" style="min-width: 150px;">
+                                        <option value="">Default (@(p.Warehouse?.WarehouseName ?? "None"))</option>
+                                        @foreach (var wh in warehouses)
+                                        {
+                                            if (p.WarehouseId == wh.Id)
+                                            {
+                                                <option value="@wh.Id" selected>@wh.WarehouseName</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@wh.Id">@wh.WarehouseName</option>
+                                            }
+                                        }
+                                    </select>
                                     <input type="number" name="quantity" class="form-control form-control-sm w-100px" value="@p.OpeningStock" step="0.01" required />
-                                    <button type="submit" class="btn btn-sm btn-primary"><i class="fa-solid fa-save"></i></button>
+                                    <button type="submit" class="btn btn-sm btn-primary" title="Save Opening Stock"><i class="fa-solid fa-save"></i></button>
                                 </form>
                             </td>
                             <td class="text-center no-print">
-                                <span class="text-muted fs-8">Saves opening stock slab & updates current</span>
+                                <span class="text-muted fs-8">Saves opening stock & updates warehouse stock</span>
                             </td>
                         </tr>
                     }
@@ -64,6 +104,47 @@
                     reloadPage: true
                 });
             });
+
+            async function locateOpeningRow(code) {
+                var feedback = document.getElementById('openingScanFeedback');
+                var res = await ErpBarcode.lookupBarcode(code);
+                var d = res.data || {};
+                if (!res.ok || !d.found) {
+                    ErpBarcode.playBeep(false);
+                    ErpBarcode.notify(d.message || res.message, 'error');
+                    if (feedback) feedback.innerHTML = '<span class="text-danger">' + ErpBarcode.escapeHtml(d.message || res.message) + '</span>';
+                    return;
+                }
+                ErpBarcode.playBeep(true);
+                var $dt = $('.datatable').DataTable();
+                if ($dt) {
+                    $dt.search(d.productCode || d.productName).draw();
+                }
+                var $input = $('.stock-opening-form input[name="productId"][value="' + d.productId + '"]').first();
+                if ($input.length) {
+                    var $tr = $input.closest('tr');
+                    $tr.addClass('table-warning');
+                    setTimeout(function () { $tr.removeClass('table-warning'); }, 1800);
+                    var $qty = $tr.find('input[name="quantity"]');
+                    setTimeout(function () { $qty.focus().select(); }, 180);
+                }
+                if (feedback) feedback.innerHTML = '<span class="text-success"><i class="fa-solid fa-check me-1"></i>Located <strong>' + ErpBarcode.escapeHtml(d.productName) + '</strong> (' + ErpBarcode.escapeHtml(d.productCode) + ')</span>';
+            }
+
+            if (window.ErpBarcode && document.getElementById('openingBarcodeInput')) {
+                ErpBarcode.attachHardwareScanner({
+                    input: '#openingBarcodeInput',
+                    button: '#btnOpeningScanLocate',
+                    autoFocus: true,
+                    onScan: locateOpeningRow
+                });
+                var camBtn = document.getElementById('btnOpeningCameraScan');
+                if (camBtn) {
+                    camBtn.addEventListener('click', function () {
+                        ErpBarcode.openCameraModal({ continuous: false, onScan: locateOpeningRow });
+                    });
+                }
+            }
         });
     </script>
 }

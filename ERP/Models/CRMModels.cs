@@ -24,6 +24,8 @@ public class Lead : BaseEntity, ICompanyOwned
     public string Status { get; set; } = "New"; // New, Contacted, Qualified, Proposal Sent, Won, Lost
     [MaxLength(100)]
     public string? AssignedTo { get; set; }
+    public int? AssignedToEmployeeId { get; set; }
+    public Employee? AssignedToEmployee { get; set; }
     [MaxLength(1000)]
     public string? Remarks { get; set; }
     public ICollection<FollowUp> FollowUps { get; set; } = new List<FollowUp>();

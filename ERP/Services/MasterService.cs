@@ -2,10 +2,12 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting;
 using ERP.Data;
+using ERP.Helpers;
 using ERP.Interfaces;
 using ERP.Models;
 using ERP.ViewModels;
 using System.Globalization;
+using System.Text.RegularExpressions;
 using MiniExcelLibs;
 
 namespace ERP.Services;
@@ -16,17 +18,20 @@ public class MasterService : IMasterService
     private readonly IPdfProductParserService _pdfParserService;
     private readonly ICompanyContext _companyContext;
     private readonly IAuditService _auditService;
+    private readonly ISettingsService? _settingsService;
 
     public MasterService(
         AppDbContext context,
         IPdfProductParserService pdfParserService,
         ICompanyContext companyContext,
-        IAuditService auditService)
+        IAuditService auditService,
+        ISettingsService? settingsService = null)
     {
         _context = context;
         _pdfParserService = pdfParserService;
         _companyContext = companyContext;
         _auditService = auditService;
+        _settingsService = settingsService;
     }
 
     private async Task UpdateEntityAsync<T>(T entity) where T : BaseEntity
@@ -78,6 +83,27 @@ public class MasterService : IMasterService
 
     public async Task<Company> SaveCompanyAsync(Company company)
     {
+        var isSuperAdmin = _companyContext.IsSuperAdmin;
+        var currentCompanyId = _companyContext.CurrentCompanyId;
+
+        if (!isSuperAdmin)
+        {
+            if (!currentCompanyId.HasValue || currentCompanyId.Value <= 0)
+            {
+                throw new UnauthorizedAccessException("Tenant security violation: No active company context found.");
+            }
+
+            if (company.Id == 0)
+            {
+                throw new UnauthorizedAccessException("Tenant security violation: Only Super Admin can register new companies.");
+            }
+
+            if (company.Id != currentCompanyId.Value)
+            {
+                throw new UnauthorizedAccessException("Tenant security violation: You do not have permission to modify another company's profile.");
+            }
+        }
+
         if (company.Id == 0)
         {
             _context.Companies.Add(company);
@@ -311,7 +337,14 @@ public class MasterService : IMasterService
 
     public async Task<string> GetNextBillNumberPreviewAsync(string billType)
     {
-        var company = await GetCompanyAsync() ?? new Company();
+        var company = await GetCompanyAsync();
+        if (_settingsService != null && company != null)
+        {
+            var docType = billType.Equals("purchase", StringComparison.OrdinalIgnoreCase) ? "PurchaseInvoice" : "SalesInvoice";
+            return await _settingsService.PreviewNextDocumentNumberAsync(company.Id, null, docType);
+        }
+
+        company ??= new Company();
         return FormatBillNumber(company, billType, billType.Equals("purchase", StringComparison.OrdinalIgnoreCase)
             ? company.PurchaseBillNextNumber
             : company.SalesBillNextNumber);
@@ -321,6 +354,12 @@ public class MasterService : IMasterService
     {
         var company = await GetCompanyAsync()
             ?? throw new InvalidOperationException("Company settings not found.");
+
+        if (_settingsService != null)
+        {
+            var docType = billType.Equals("purchase", StringComparison.OrdinalIgnoreCase) ? "PurchaseInvoice" : "SalesInvoice";
+            return await _settingsService.ReserveNextDocumentNumberAsync(company.Id, null, docType);
+        }
 
         var isPurchase = billType.Equals("purchase", StringComparison.OrdinalIgnoreCase);
         var number = isPurchase ? company.PurchaseBillNextNumber : company.SalesBillNextNumber;
@@ -373,6 +412,29 @@ public class MasterService : IMasterService
             .AnyAsync(c => c.CustomerCode.ToLower() == customer.CustomerCode.ToLower() && c.Id != customer.Id && c.IsActive);
         if (duplicateCode)
             throw new InvalidOperationException($"Customer Code '{customer.CustomerCode}' already exists. Please enter a different code.");
+
+        var resolvedCompId = customer.CompanyId > 0 ? customer.CompanyId : (_companyContext.CurrentCompanyId ?? 0);
+        if (_settingsService != null && resolvedCompId > 0)
+        {
+            var allowDuplicateMobile = await _settingsService.GetSettingValueAsync("AllowDuplicateCustomerMobile", resolvedCompId, null, false);
+            if (!allowDuplicateMobile && !string.IsNullOrWhiteSpace(customer.MobileNumber))
+            {
+                var mob = customer.MobileNumber.Trim();
+                var dupMobile = await _context.Customers
+                    .AnyAsync(c => c.CompanyId == resolvedCompId && c.MobileNumber != null && c.MobileNumber.Trim() == mob && c.Id != customer.Id && c.IsActive);
+                if (dupMobile)
+                    throw new InvalidOperationException($"Mobile number '{mob}' is already assigned to another customer (per Master Settings policy).");
+            }
+
+            var validateGstin = await _settingsService.GetSettingValueAsync("ValidateCustomerGstin", resolvedCompId, null, true);
+            if (validateGstin && !string.IsNullOrWhiteSpace(customer.GSTNumber))
+            {
+                var gstin = customer.GSTNumber.Trim().ToUpperInvariant();
+                if (!Regex.IsMatch(gstin, @"^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$"))
+                    throw new InvalidOperationException($"Invalid GSTIN format '{customer.GSTNumber}'. Expected standard 15-character Indian GSTIN.");
+                customer.GSTNumber = gstin;
+            }
+        }
 
         Customer? previous = null;
         var isNew = customer.Id == 0;
@@ -562,6 +624,8 @@ public class MasterService : IMasterService
             .Include(p => p.Brand)
             .Include(p => p.Unit)
             .Include(p => p.Warehouse)
+            .Include(p => p.Tax)
+            .Include(p => p.Barcodes)
             .Where(p => p.IsActive).ToListAsync();
     }
 
@@ -572,10 +636,14 @@ public class MasterService : IMasterService
             .Include(p => p.Brand)
             .Include(p => p.Unit)
             .Include(p => p.Warehouse)
+            .Include(p => p.Tax)
+            .Include(p => p.Barcodes)
             .FirstOrDefaultAsync(p => p.Id == id);
     }
 
-    public async Task<Product> SaveProductAsync(Product product)
+    public Task<Product> SaveProductAsync(Product product) => SaveProductAsync(product, null);
+
+    public async Task<Product> SaveProductAsync(Product product, string? primaryBarcodeType)
     {
         if (string.IsNullOrWhiteSpace(product.ProductCode))
             throw new InvalidOperationException("Product Code is required.");
@@ -584,11 +652,101 @@ public class MasterService : IMasterService
 
         product.ProductCode = product.ProductCode.Trim();
         product.ProductName = product.ProductName.Trim();
+        if (!string.IsNullOrWhiteSpace(product.Barcode))
+            product.Barcode = BarcodeHelper.NormalizeBarcodeValue(product.Barcode);
 
         var duplicateCode = await _context.Products
             .AnyAsync(p => p.ProductCode.ToLower() == product.ProductCode.ToLower() && p.Id != product.Id && p.IsActive);
         if (duplicateCode)
             throw new InvalidOperationException($"Product Code '{product.ProductCode}' already belongs to another product. Please use a unique product code.");
+
+        var resolvedProductCompanyId = product.CompanyId > 0 ? product.CompanyId : (_companyContext.CurrentCompanyId ?? 0);
+        var defaultFormat = BarcodeHelper.TypeCode128;
+
+        if (_settingsService != null && resolvedProductCompanyId > 0)
+        {
+            defaultFormat = await _settingsService.GetSettingValueAsync("DefaultBarcodeFormat", resolvedProductCompanyId, null, BarcodeHelper.TypeCode128);
+            var enableBarcodeModule = await _settingsService.GetSettingValueAsync("EnableBarcodeModule", resolvedProductCompanyId, null, true);
+
+            if (enableBarcodeModule && product.IsBarcodeEnabled && product.Id == 0 && string.IsNullOrWhiteSpace(product.Barcode))
+            {
+                var autoBarcode = await _settingsService.GetSettingValueAsync("AutoGenerateBarcode", resolvedProductCompanyId, null, true);
+                if (autoBarcode)
+                {
+                    var prefix = await _settingsService.GetSettingValueAsync("BarcodePrefix", resolvedProductCompanyId, null, "PRD");
+                    var cleanCode = Regex.Replace(product.ProductCode, @"[^A-Za-z0-9]", "");
+                    var generated = $"{prefix}{cleanCode}";
+                    if (generated.Length > 50) generated = generated[..50];
+                    product.Barcode = generated;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(product.Barcode))
+            {
+                var allowDupBarcode = await _settingsService.GetSettingValueAsync("AllowDuplicateBarcodes", resolvedProductCompanyId, null, false);
+                var barcodeLower = product.Barcode.Trim().ToLowerInvariant();
+                var dupBarcodeInProducts = !allowDupBarcode && await _context.Products
+                    .AnyAsync(p => p.CompanyId == resolvedProductCompanyId && p.Barcode != null && p.Barcode.Trim().ToLower() == barcodeLower && p.Id != product.Id && p.IsActive);
+                var dupBarcodeInTable = await _context.ProductBarcodes
+                    .AnyAsync(pb => pb.CompanyId == resolvedProductCompanyId && pb.BarcodeValue.ToLower() == barcodeLower && pb.ProductId != product.Id);
+
+                if (dupBarcodeInProducts || dupBarcodeInTable)
+                    throw new InvalidOperationException($"Barcode '{product.Barcode}' is already assigned to another product (Duplicate Barcodes are disabled in Master Settings).");
+            }
+
+            var requireImage = await _settingsService.GetSettingValueAsync("RequireProductImage", resolvedProductCompanyId, null, false);
+            if (requireImage && string.IsNullOrWhiteSpace(product.ImagePath))
+            {
+                throw new InvalidOperationException("Product image is required before saving (per Barcode & Product Master Settings).");
+            }
+        }
+        else if (!string.IsNullOrWhiteSpace(product.Barcode) && resolvedProductCompanyId > 0)
+        {
+            var barcodeLower = product.Barcode.Trim().ToLowerInvariant();
+            var dupBarcodeInTable = await _context.ProductBarcodes
+                .AnyAsync(pb => pb.CompanyId == resolvedProductCompanyId && pb.BarcodeValue.ToLower() == barcodeLower && pb.ProductId != product.Id);
+            if (dupBarcodeInTable)
+                throw new InvalidOperationException($"Barcode '{product.Barcode}' is already assigned to another product.");
+        }
+
+        string? resolvedTypeForPrimary = null;
+        if (product.IsBarcodeEnabled && !string.IsNullOrWhiteSpace(product.Barcode))
+        {
+            if (!string.IsNullOrWhiteSpace(primaryBarcodeType))
+            {
+                resolvedTypeForPrimary = BarcodeHelper.NormalizeBarcodeType(primaryBarcodeType);
+                var (isValidBarcode, errMsg) = BarcodeHelper.ValidateBarcode(product.Barcode, resolvedTypeForPrimary);
+                if (!isValidBarcode)
+                    throw new InvalidOperationException(errMsg ?? "Invalid barcode format.");
+            }
+            else if (Regex.IsMatch(product.Barcode, @"^\d{13}$") && BarcodeHelper.IsValidEan13CheckDigit(product.Barcode))
+            {
+                resolvedTypeForPrimary = BarcodeHelper.TypeEan13;
+            }
+            else if (Regex.IsMatch(product.Barcode, @"^\d{12}$") && BarcodeHelper.IsValidUpcACheckDigit(product.Barcode))
+            {
+                resolvedTypeForPrimary = BarcodeHelper.TypeUpcA;
+            }
+            else
+            {
+                resolvedTypeForPrimary = BarcodeHelper.NormalizeBarcodeType(defaultFormat);
+                if (resolvedTypeForPrimary == BarcodeHelper.TypeEan13 || resolvedTypeForPrimary == BarcodeHelper.TypeUpcA)
+                {
+                    // Auto-generated internal values like PRDDRILL1 are Code 128 unless digits fit EAN-13/UPC-A
+                    var (fitsDefault, _) = BarcodeHelper.ValidateBarcode(product.Barcode, resolvedTypeForPrimary);
+                    if (!fitsDefault) resolvedTypeForPrimary = BarcodeHelper.TypeCode128;
+                }
+            }
+        }
+
+        if (product.TaxId.HasValue && product.TaxId.Value > 0)
+        {
+            var tax = await _context.Taxes.FirstOrDefaultAsync(t => t.Id == product.TaxId.Value && t.IsActive);
+            if (tax != null)
+            {
+                product.GSTPercentage = tax.TaxPercentage;
+            }
+        }
 
         Product? previous = null;
         var isNew = product.Id == 0;
@@ -615,6 +773,52 @@ public class MasterService : IMasterService
             await UpdateEntityAsync(product);
         }
         await _context.SaveChangesAsync();
+
+        // Sync primary barcode into ProductBarcodes table
+        var companyId = product.CompanyId > 0 ? product.CompanyId : resolvedProductCompanyId;
+        if (companyId > 0 && product.IsBarcodeEnabled && !string.IsNullOrWhiteSpace(product.Barcode))
+        {
+            var cleanVal = BarcodeHelper.NormalizeBarcodeValue(product.Barcode);
+            var cleanLower = cleanVal.ToLowerInvariant();
+            var productBarcodes = await _context.ProductBarcodes
+                .Where(pb => pb.CompanyId == companyId && pb.ProductId == product.Id)
+                .ToListAsync();
+
+            var matching = productBarcodes.FirstOrDefault(pb => pb.BarcodeValue.ToLower() == cleanLower);
+            foreach (var pb in productBarcodes.Where(pb => pb.IsPrimary && (matching == null || pb.Id != matching.Id)))
+            {
+                pb.IsPrimary = false;
+                pb.UpdatedAt = DateTime.UtcNow;
+            }
+
+            if (matching != null)
+            {
+                matching.BarcodeValue = cleanVal;
+                matching.BarcodeType = resolvedTypeForPrimary ?? BarcodeHelper.TypeCode128;
+                matching.IsPrimary = true;
+                matching.IsActive = true;
+                matching.UpdatedAt = DateTime.UtcNow;
+            }
+            else
+            {
+                var ownedByOther = await _context.ProductBarcodes
+                    .AnyAsync(pb => pb.CompanyId == companyId && pb.BarcodeValue.ToLower() == cleanLower && pb.ProductId != product.Id);
+                if (!ownedByOther)
+                {
+                    _context.ProductBarcodes.Add(new ProductBarcode
+                    {
+                        CompanyId = companyId,
+                        ProductId = product.Id,
+                        BarcodeValue = cleanVal,
+                        BarcodeType = resolvedTypeForPrimary ?? BarcodeHelper.TypeCode128,
+                        IsPrimary = true,
+                        IsActive = true,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+            }
+            await _context.SaveChangesAsync();
+        }
 
         await _auditService.LogCrudAsync(
             action: isNew ? "CREATE" : "UPDATE",
@@ -667,33 +871,118 @@ public class MasterService : IMasterService
 
     public async Task ClearAllProductDataAsync()
     {
+        if (!_companyContext.IsSuperAdmin)
+        {
+            throw new UnauthorizedAccessException("Tenant security violation: Only Super Admin can perform catalog reset operations.");
+        }
+
+        var currentCompanyId = _companyContext.CurrentCompanyId;
+        if (!currentCompanyId.HasValue || currentCompanyId.Value <= 0)
+        {
+            throw new InvalidOperationException("No active company selected for catalog reset.");
+        }
+
+        var cid = currentCompanyId.Value;
+
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
         {
-            _context.SalesQuotationItems.RemoveRange(_context.SalesQuotationItems);
-            _context.SalesOrderItems.RemoveRange(_context.SalesOrderItems);
-            _context.DeliveryChallanItems.RemoveRange(_context.DeliveryChallanItems);
-            _context.SalesInvoiceItems.RemoveRange(_context.SalesInvoiceItems);
-            _context.SalesReturnItems.RemoveRange(_context.SalesReturnItems);
+            var quotationItems = await _context.SalesQuotationItems
+                .Where(i => i.SalesQuotation!.CompanyId == cid)
+                .ToListAsync();
+            _context.SalesQuotationItems.RemoveRange(quotationItems);
 
-            _context.PurchaseOrderItems.RemoveRange(_context.PurchaseOrderItems);
-            _context.GoodsReceiptNoteItems.RemoveRange(_context.GoodsReceiptNoteItems);
-            _context.PurchaseInvoiceItems.RemoveRange(_context.PurchaseInvoiceItems);
-            _context.PurchaseReturnItems.RemoveRange(_context.PurchaseReturnItems);
+            var orderItems = await _context.SalesOrderItems
+                .Where(i => i.SalesOrder!.CompanyId == cid)
+                .ToListAsync();
+            _context.SalesOrderItems.RemoveRange(orderItems);
 
-            _context.StockTransferItems.RemoveRange(_context.StockTransferItems);
-            _context.StockAdjustmentItems.RemoveRange(_context.StockAdjustmentItems);
-            _context.PhysicalStockVerificationItems.RemoveRange(_context.PhysicalStockVerificationItems);
-            _context.StockTransactions.RemoveRange(_context.StockTransactions);
+            var challanItems = await _context.DeliveryChallanItems
+                .Where(i => i.DeliveryChallan!.CompanyId == cid)
+                .ToListAsync();
+            _context.DeliveryChallanItems.RemoveRange(challanItems);
+
+            var invoiceItems = await _context.SalesInvoiceItems
+                .Where(i => i.SalesInvoice!.CompanyId == cid)
+                .ToListAsync();
+            _context.SalesInvoiceItems.RemoveRange(invoiceItems);
+
+            var returnItems = await _context.SalesReturnItems
+                .Where(i => i.SalesReturn!.CompanyId == cid)
+                .ToListAsync();
+            _context.SalesReturnItems.RemoveRange(returnItems);
+
+            var poItems = await _context.PurchaseOrderItems
+                .Where(i => i.PurchaseOrder!.CompanyId == cid)
+                .ToListAsync();
+            _context.PurchaseOrderItems.RemoveRange(poItems);
+
+            var grnItems = await _context.GoodsReceiptNoteItems
+                .Where(i => i.GoodsReceiptNote!.CompanyId == cid)
+                .ToListAsync();
+            _context.GoodsReceiptNoteItems.RemoveRange(grnItems);
+
+            var piItems = await _context.PurchaseInvoiceItems
+                .Where(i => i.PurchaseInvoice!.CompanyId == cid)
+                .ToListAsync();
+            _context.PurchaseInvoiceItems.RemoveRange(piItems);
+
+            var prItems = await _context.PurchaseReturnItems
+                .Where(i => i.PurchaseReturn!.CompanyId == cid)
+                .ToListAsync();
+            _context.PurchaseReturnItems.RemoveRange(prItems);
+
+            var transferItems = await _context.StockTransferItems
+                .Where(i => i.StockTransfer!.CompanyId == cid)
+                .ToListAsync();
+            _context.StockTransferItems.RemoveRange(transferItems);
+
+            var adjustmentItems = await _context.StockAdjustmentItems
+                .Where(i => i.StockAdjustment!.CompanyId == cid)
+                .ToListAsync();
+            _context.StockAdjustmentItems.RemoveRange(adjustmentItems);
+
+            var verificationItems = await _context.PhysicalStockVerificationItems
+                .Where(i => i.PhysicalStockVerification!.CompanyId == cid)
+                .ToListAsync();
+            _context.PhysicalStockVerificationItems.RemoveRange(verificationItems);
+
+            var stockTransactions = await _context.StockTransactions
+                .Where(t => t.CompanyId == cid)
+                .ToListAsync();
+            _context.StockTransactions.RemoveRange(stockTransactions);
 
             await _context.SaveChangesAsync();
 
-            _context.Products.RemoveRange(_context.Products);
+            var productBarcodes = await _context.ProductBarcodes
+                .Where(pb => pb.CompanyId == cid)
+                .ToListAsync();
+            _context.ProductBarcodes.RemoveRange(productBarcodes);
+
+            var products = await _context.Products
+                .Where(p => p.CompanyId == cid)
+                .ToListAsync();
+            _context.Products.RemoveRange(products);
             await _context.SaveChangesAsync();
 
-            _context.Categories.RemoveRange(_context.Categories);
-            _context.Brands.RemoveRange(_context.Brands);
+            var categories = await _context.Categories
+                .Where(c => c.CompanyId == cid)
+                .ToListAsync();
+            _context.Categories.RemoveRange(categories);
+
+            var brands = await _context.Brands
+                .Where(b => b.CompanyId == cid)
+                .ToListAsync();
+            _context.Brands.RemoveRange(brands);
             await _context.SaveChangesAsync();
+
+            await _auditService.LogCrudAsync(
+                action: "DELETE",
+                module: "Products",
+                entityName: "ProductCatalog",
+                entityId: cid.ToString(),
+                description: $"Super Admin executed product catalog clear for company ID {cid}",
+                companyId: cid);
 
             await transaction.CommitAsync();
         }
@@ -707,12 +996,18 @@ public class MasterService : IMasterService
     // Category
     public async Task<List<Category>> GetCategoriesAsync()
     {
-        return await _context.Categories.Where(c => c.IsActive).ToListAsync();
+        return await _context.Categories
+            .Include(c => c.ParentCategory)
+            .Where(c => c.IsActive)
+            .OrderBy(c => c.CategoryName)
+            .ToListAsync();
     }
 
     public async Task<Category?> GetCategoryByIdAsync(int id)
     {
-        return await _context.Categories.FirstOrDefaultAsync(c => c.Id == id);
+        return await _context.Categories
+            .Include(c => c.ParentCategory)
+            .FirstOrDefaultAsync(c => c.Id == id);
     }
 
     public async Task<Category> SaveCategoryAsync(Category category)
@@ -726,6 +1021,24 @@ public class MasterService : IMasterService
             .AnyAsync(c => c.CategoryName.ToLower() == category.CategoryName.ToLower() && c.Id != category.Id && c.IsActive);
         if (duplicate)
             throw new InvalidOperationException($"Category '{category.CategoryName}' already exists. Please choose a different category name.");
+
+        if (category.ParentCategoryId.HasValue && category.ParentCategoryId.Value > 0)
+        {
+            if (category.Id > 0 && category.ParentCategoryId.Value == category.Id)
+            {
+                throw new InvalidOperationException("A category cannot be its own parent category.");
+            }
+
+            var parentExists = await _context.Categories.AnyAsync(c => c.Id == category.ParentCategoryId.Value && c.IsActive);
+            if (!parentExists)
+            {
+                throw new InvalidOperationException("Selected parent category does not exist or is inactive.");
+            }
+        }
+        else
+        {
+            category.ParentCategoryId = null;
+        }
 
         if (category.Id == 0)
         {
@@ -907,15 +1220,121 @@ public class MasterService : IMasterService
         return (true, $"Warehouse '{item.WarehouseName}' deleted successfully.");
     }
 
+    // Department
+    public async Task<List<Department>> GetDepartmentsAsync()
+    {
+        return await _context.Departments.Where(d => d.IsActive).OrderBy(d => d.DepartmentName).ToListAsync();
+    }
+
+    public async Task<Department?> GetDepartmentByIdAsync(int id)
+    {
+        return await _context.Departments.FirstOrDefaultAsync(d => d.Id == id);
+    }
+
+    public async Task<Department> SaveDepartmentAsync(Department department)
+    {
+        if (string.IsNullOrWhiteSpace(department.DepartmentName))
+            throw new InvalidOperationException("Department Name is required.");
+
+        department.DepartmentName = department.DepartmentName.Trim();
+
+        var duplicate = await _context.Departments
+            .AnyAsync(d => d.DepartmentName.ToLower() == department.DepartmentName.ToLower() && d.Id != department.Id && d.IsActive);
+        if (duplicate)
+            throw new InvalidOperationException($"Department '{department.DepartmentName}' already exists. Please choose a different department name.");
+
+        if (department.Id == 0)
+        {
+            _context.Departments.Add(department);
+        }
+        else
+        {
+            await UpdateEntityAsync(department);
+        }
+        await _context.SaveChangesAsync();
+        return department;
+    }
+
+    public async Task<(bool Success, string Message)> DeleteDepartmentAsync(int id)
+    {
+        var item = await _context.Departments.FirstOrDefaultAsync(d => d.Id == id);
+        if (item == null) return (false, "Department not found or already removed.");
+
+        var employeeCount = await _context.Employees.CountAsync(e => (e.DepartmentId == id || e.Department == item.DepartmentName) && e.IsActive);
+        if (employeeCount > 0)
+            return (false, $"Department '{item.DepartmentName}' cannot be deleted because {employeeCount} active employee(s) belong to this department.");
+
+        item.IsActive = false;
+        await _context.SaveChangesAsync();
+        return (true, $"Department '{item.DepartmentName}' deleted successfully.");
+    }
+
+    // Designation
+    public async Task<List<Designation>> GetDesignationsAsync()
+    {
+        return await _context.Designations.Where(d => d.IsActive).OrderBy(d => d.DesignationName).ToListAsync();
+    }
+
+    public async Task<Designation?> GetDesignationByIdAsync(int id)
+    {
+        return await _context.Designations.FirstOrDefaultAsync(d => d.Id == id);
+    }
+
+    public async Task<Designation> SaveDesignationAsync(Designation designation)
+    {
+        if (string.IsNullOrWhiteSpace(designation.DesignationName))
+            throw new InvalidOperationException("Designation Name is required.");
+
+        designation.DesignationName = designation.DesignationName.Trim();
+
+        var duplicate = await _context.Designations
+            .AnyAsync(d => d.DesignationName.ToLower() == designation.DesignationName.ToLower() && d.Id != designation.Id && d.IsActive);
+        if (duplicate)
+            throw new InvalidOperationException($"Designation '{designation.DesignationName}' already exists. Please choose a different designation name.");
+
+        if (designation.Id == 0)
+        {
+            _context.Designations.Add(designation);
+        }
+        else
+        {
+            await UpdateEntityAsync(designation);
+        }
+        await _context.SaveChangesAsync();
+        return designation;
+    }
+
+    public async Task<(bool Success, string Message)> DeleteDesignationAsync(int id)
+    {
+        var item = await _context.Designations.FirstOrDefaultAsync(d => d.Id == id);
+        if (item == null) return (false, "Designation not found or already removed.");
+
+        var employeeCount = await _context.Employees.CountAsync(e => (e.DesignationId == id || e.Designation == item.DesignationName) && e.IsActive);
+        if (employeeCount > 0)
+            return (false, $"Designation '{item.DesignationName}' cannot be deleted because {employeeCount} active employee(s) hold this designation.");
+
+        item.IsActive = false;
+        await _context.SaveChangesAsync();
+        return (true, $"Designation '{item.DesignationName}' deleted successfully.");
+    }
+
     // Employee
     public async Task<List<Employee>> GetEmployeesAsync()
     {
-        return await _context.Employees.Where(e => e.IsActive).ToListAsync();
+        return await _context.Employees
+            .Include(e => e.DepartmentEntity)
+            .Include(e => e.DesignationEntity)
+            .Where(e => e.IsActive)
+            .OrderBy(e => e.EmployeeName)
+            .ToListAsync();
     }
 
     public async Task<Employee?> GetEmployeeByIdAsync(int id)
     {
-        return await _context.Employees.FirstOrDefaultAsync(e => e.Id == id);
+        return await _context.Employees
+            .Include(e => e.DepartmentEntity)
+            .Include(e => e.DesignationEntity)
+            .FirstOrDefaultAsync(e => e.Id == id);
     }
 
     public async Task<Employee> SaveEmployeeAsync(Employee employee)
@@ -932,6 +1351,24 @@ public class MasterService : IMasterService
             .AnyAsync(e => e.EmployeeCode.ToLower() == employee.EmployeeCode.ToLower() && e.Id != employee.Id && e.IsActive);
         if (duplicate)
             throw new InvalidOperationException($"Employee Code '{employee.EmployeeCode}' already exists for another employee.");
+
+        if (employee.DepartmentId.HasValue && employee.DepartmentId.Value > 0)
+        {
+            var dept = await _context.Departments.FirstOrDefaultAsync(d => d.Id == employee.DepartmentId.Value && d.IsActive);
+            if (dept != null)
+            {
+                employee.Department = dept.DepartmentName;
+            }
+        }
+
+        if (employee.DesignationId.HasValue && employee.DesignationId.Value > 0)
+        {
+            var desig = await _context.Designations.FirstOrDefaultAsync(d => d.Id == employee.DesignationId.Value && d.IsActive);
+            if (desig != null)
+            {
+                employee.Designation = desig.DesignationName;
+            }
+        }
 
         if (employee.Id == 0)
         {
@@ -958,12 +1395,18 @@ public class MasterService : IMasterService
     // Account Group
     public async Task<List<AccountGroup>> GetAccountGroupsAsync()
     {
-        return await _context.AccountGroups.Where(ag => ag.IsActive).ToListAsync();
+        return await _context.AccountGroups
+            .Include(ag => ag.ParentGroup)
+            .Where(ag => ag.IsActive)
+            .OrderBy(ag => ag.GroupName)
+            .ToListAsync();
     }
 
     public async Task<AccountGroup?> GetAccountGroupByIdAsync(int id)
     {
-        return await _context.AccountGroups.FirstOrDefaultAsync(ag => ag.Id == id);
+        return await _context.AccountGroups
+            .Include(ag => ag.ParentGroup)
+            .FirstOrDefaultAsync(ag => ag.Id == id);
     }
 
     public async Task<AccountGroup> SaveAccountGroupAsync(AccountGroup group)
@@ -977,6 +1420,24 @@ public class MasterService : IMasterService
             .AnyAsync(ag => ag.GroupName.ToLower() == group.GroupName.ToLower() && ag.Id != group.Id && ag.IsActive);
         if (duplicate)
             throw new InvalidOperationException($"Account Group '{group.GroupName}' already exists.");
+
+        if (group.ParentGroupId.HasValue && group.ParentGroupId.Value > 0)
+        {
+            if (group.Id > 0 && group.ParentGroupId.Value == group.Id)
+            {
+                throw new InvalidOperationException("An account group cannot be its own parent group.");
+            }
+
+            var parentExists = await _context.AccountGroups.AnyAsync(ag => ag.Id == group.ParentGroupId.Value && ag.IsActive);
+            if (!parentExists)
+            {
+                throw new InvalidOperationException("Selected parent account group does not exist or is inactive.");
+            }
+        }
+        else
+        {
+            group.ParentGroupId = null;
+        }
 
         if (group.Id == 0)
         {
@@ -1771,7 +2232,7 @@ public class MasterService : IMasterService
 
             if (item.ActionType == "UpdateExisting" && item.ExistingProductId.HasValue)
             {
-                prod = await _context.Products.FindAsync(item.ExistingProductId.Value);
+                prod = await _context.Products.FirstOrDefaultAsync(p => p.Id == item.ExistingProductId.Value);
             }
 
             // Deduplication Fallback: Search by exact product name ONLY

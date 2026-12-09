@@ -1,0 +1,130 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TestRun id="45c24aec-cd0f-4b92-96a8-64a5af5f3a4f" name="Adhithya@DESKTOP-1ERJ7Q7 2026-11-23 10:58:33" runUser="DESKTOP-1ERJ7Q7\Adhithya" xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010">
+  <Times creation="2026-11-23T10:58:33.4943495+05:30" queuing="2026-11-23T10:58:33.4943501+05:30" start="2026-11-23T10:58:30.9458997+05:30" finish="2026-11-23T10:58:37.2527808+05:30" />
+  <TestSettings name="default" id="02a68b68-2fe9-44a4-bacc-59985d6a844c">
+    <Deployment runDeploymentRoot="Adhithya_DESKTOP-1ERJ7Q7_2026-11-23_10_58_33" />
+  </TestSettings>
+  <Results>
+    <UnitTestResult executionId="c80872d0-bab5-4a47-9fca-3bda9b253ac3" testId="9e2803ab-b4a1-a1a9-6a30-30334f432b57" testName="ERP.Tests.AIChatbotTests.Case01_TotalSalesThisMonth_ReturnsAccurateFinancialTotals" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0080138" startTime="2026-11-23T10:58:37.1005114+05:30" endTime="2026-11-23T10:58:37.1005123+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="c80872d0-bab5-4a47-9fca-3bda9b253ac3" />
+    <UnitTestResult executionId="d6b88c46-9cd1-4096-a308-8e52141ed0bd" testId="ea57f1fb-ff56-4bba-d928-4df984d0eff0" testName="ERP.Tests.AIChatbotTests.Case15_EmptyOrWhitespacePrompt_ReturnsValidationErrorSafely" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0053263" startTime="2026-11-23T10:58:37.1178208+05:30" endTime="2026-11-23T10:58:37.1178210+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d6b88c46-9cd1-4096-a308-8e52141ed0bd" />
+    <UnitTestResult executionId="d641d134-f79e-4d73-a487-8689f939c95e" testId="bc4814aa-ebcf-8624-3a12-2ad879040424" testName="ERP.Tests.AIChatbotTests.Case08_SalesForCustomDateRange_FiltersCorrectly" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0116905" startTime="2026-11-23T10:58:37.1123827+05:30" endTime="2026-11-23T10:58:37.1123829+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="d641d134-f79e-4d73-a487-8689f939c95e" />
+    <UnitTestResult executionId="f2515fa6-d227-409e-ba7a-70c327974569" testId="56886b22-ff45-92f3-f79e-f376ebc79694" testName="ERP.Tests.AIChatbotTests.Case12_UnauthorizedFinancialAccess_BlocksRestrictedUser" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0509340" startTime="2026-11-23T10:58:35.9029532+05:30" endTime="2026-11-23T10:58:35.9029536+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f2515fa6-d227-409e-ba7a-70c327974569" />
+    <UnitTestResult executionId="05bf3a07-fcfc-41ad-93c8-f96018878665" testId="25d5e531-a693-c815-bdc4-0f28c4ce2487" testName="ERP.Tests.AIChatbotTests.Case14_FailedAIAPIRequest_SeamlesslyFallsBackToRuleBasedEngine" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0088013" startTime="2026-11-23T10:58:37.1334219+05:30" endTime="2026-11-23T10:58:37.1334223+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="05bf3a07-fcfc-41ad-93c8-f96018878665" />
+    <UnitTestResult executionId="92f50c74-6694-4bcf-9852-87b800db0d74" testId="30e4875b-c6f1-d2f6-9f5a-0be810297b9f" testName="ERP.Tests.AIChatbotTests.Case10_UnrelatedQuestion_ProvidesHelpfulBusinessGuidance" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0060673" startTime="2026-11-23T10:58:36.9429465+05:30" endTime="2026-11-23T10:58:36.9429467+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="92f50c74-6694-4bcf-9852-87b800db0d74" />
+    <UnitTestResult executionId="90dee3cd-234d-4bea-8a40-b67b322bb648" testId="6c8192ba-d7f1-e8ec-8b9f-c63f84621e83" testName="ERP.Tests.AIChatbotTests.Case06_CustomerOutstandingBalances_CalculatesUnpaidTotals" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.1298067" startTime="2026-11-23T10:58:36.7107810+05:30" endTime="2026-11-23T10:58:36.7107816+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="90dee3cd-234d-4bea-8a40-b67b322bb648" />
+    <UnitTestResult executionId="681361b8-82c6-4902-8456-4c771d1caefe" testId="cc7c950b-95ae-d81a-42f0-d29b379dbd15" testName="ERP.Tests.AIChatbotTests.Case03_OutOfStockProducts_IdentifiesZeroAndNegativeStock" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.1493058" startTime="2026-11-23T10:58:37.0923718+05:30" endTime="2026-11-23T10:58:37.0923725+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="681361b8-82c6-4902-8456-4c771d1caefe" />
+    <UnitTestResult executionId="f25232c5-1cc2-49a4-ad4f-6da9ab3ddd50" testId="eb55821c-080c-df50-2946-8b03a220d271" testName="ERP.Tests.AIChatbotTests.Case02_Top10SellingProducts_RanksCorrectly" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.1139549" startTime="2026-11-23T10:58:36.9048728+05:30" endTime="2026-11-23T10:58:36.9048731+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f25232c5-1cc2-49a4-ad4f-6da9ab3ddd50" />
+    <UnitTestResult executionId="9cd44c07-83c4-4668-8807-2bdcd3a7f69c" testId="98ccb7a5-6e91-30a2-b491-6028fbf3f8d1" testName="ERP.Tests.AIChatbotTests.Case07_ProductsWithNoSalesIn90Days_IdentifiesIdleStock" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.2664302" startTime="2026-11-23T10:58:36.5807035+05:30" endTime="2026-11-23T10:58:36.5807040+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="9cd44c07-83c4-4668-8807-2bdcd3a7f69c" />
+    <UnitTestResult executionId="7971b8e6-461d-4723-9a6a-e01fb9db8501" testId="27c5f11d-5518-f291-a8ef-76cc3ab3364c" testName="ERP.Tests.AIChatbotTests.Case05_PurchasesBySupplier_ReturnsVendorSpend" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0797665" startTime="2026-11-23T10:58:36.7907455+05:30" endTime="2026-11-23T10:58:36.7907458+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="7971b8e6-461d-4723-9a6a-e01fb9db8501" />
+    <UnitTestResult executionId="0c7fefd1-664a-40a2-900a-f410d2cc9b6d" testId="c9d1d682-279c-96dc-3348-02fb8322a951" testName="ERP.Tests.AIChatbotTests.Case16_SecurityAttackOrPromptInjection_RejectsSafely" computerName="DESKTOP-1ERJ7Q7" duration="00:00:03.5424788" startTime="2026-11-23T10:58:35.8519185+05:30" endTime="2026-11-23T10:58:35.8519189+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0c7fefd1-664a-40a2-900a-f410d2cc9b6d" />
+    <UnitTestResult executionId="0b0ac019-addb-44cf-a169-3c0ee3e77c28" testId="e56e0633-73d8-9b1a-fd91-56bdfe315dfa" testName="ERP.Tests.AIChatbotTests.Case11_CrossCompanyIsolation_BlocksAccessToOtherCompanyRecords" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0064783" startTime="2026-11-23T10:58:37.1244243+05:30" endTime="2026-11-23T10:58:37.1244265+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="0b0ac019-addb-44cf-a169-3c0ee3e77c28" />
+    <UnitTestResult executionId="db296ccc-41d1-4de1-80d4-8211f425f67a" testId="cc2c053a-5334-5f5b-f47d-470873e4c537" testName="ERP.Tests.UnitTest1.Test1" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0049921" startTime="2026-11-23T10:58:32.3221192+05:30" endTime="2026-11-23T10:58:32.3221703+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="db296ccc-41d1-4de1-80d4-8211f425f67a" />
+    <UnitTestResult executionId="db75063c-00ec-448a-a4e1-0b0ce5700dde" testId="7ccd1fee-3155-b359-efcd-53153d32d2b2" testName="ERP.Tests.AIChatbotTests.Case13_EmptyDatabaseOrNoMatchingRecords_HandlesWithoutCrash" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0156027" startTime="2026-11-23T10:58:36.9206752+05:30" endTime="2026-11-23T10:58:36.9206754+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="db75063c-00ec-448a-a4e1-0b0ce5700dde" />
+    <UnitTestResult executionId="3e4a4e62-dba5-45a9-b399-6bac80706e81" testId="f6f1864f-f338-cc56-3ca9-9125119cdfad" testName="ERP.Tests.AIChatbotTests.Case09_QuestionWithMissingDateRange_DefaultsGracefullyToCurrentMonth" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.4104760" startTime="2026-11-23T10:58:36.3140174+05:30" endTime="2026-11-23T10:58:36.3140178+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="3e4a4e62-dba5-45a9-b399-6bac80706e81" />
+    <UnitTestResult executionId="f92a946a-3dca-47e5-af5f-41cbcfc3a29e" testId="5ed068d3-b34a-7f1d-9eb5-239a1870d78d" testName="ERP.Tests.AIChatbotTests.Case04_CompareSalesThisMonthWithLastMonth_ComputesVariance" computerName="DESKTOP-1ERJ7Q7" duration="00:00:00.0157886" startTime="2026-11-23T10:58:36.9366319+05:30" endTime="2026-11-23T10:58:36.9366322+05:30" testType="13cdc9d9-ddb5-4fa4-a97d-d965ccfc6d4b" outcome="Passed" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" relativeResultsDirectory="f92a946a-3dca-47e5-af5f-41cbcfc3a29e" />
+  </Results>
+  <TestDefinitions>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case14_FailedAIAPIRequest_SeamlesslyFallsBackToRuleBasedEngine" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="25d5e531-a693-c815-bdc4-0f28c4ce2487">
+      <Execution id="05bf3a07-fcfc-41ad-93c8-f96018878665" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case14_FailedAIAPIRequest_SeamlesslyFallsBackToRuleBasedEngine" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.UnitTest1.Test1" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="cc2c053a-5334-5f5b-f47d-470873e4c537">
+      <Execution id="db296ccc-41d1-4de1-80d4-8211f425f67a" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.UnitTest1" name="Test1" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case09_QuestionWithMissingDateRange_DefaultsGracefullyToCurrentMonth" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="f6f1864f-f338-cc56-3ca9-9125119cdfad">
+      <Execution id="3e4a4e62-dba5-45a9-b399-6bac80706e81" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case09_QuestionWithMissingDateRange_DefaultsGracefullyToCurrentMonth" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case10_UnrelatedQuestion_ProvidesHelpfulBusinessGuidance" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="30e4875b-c6f1-d2f6-9f5a-0be810297b9f">
+      <Execution id="92f50c74-6694-4bcf-9852-87b800db0d74" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case10_UnrelatedQuestion_ProvidesHelpfulBusinessGuidance" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case06_CustomerOutstandingBalances_CalculatesUnpaidTotals" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="6c8192ba-d7f1-e8ec-8b9f-c63f84621e83">
+      <Execution id="90dee3cd-234d-4bea-8a40-b67b322bb648" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case06_CustomerOutstandingBalances_CalculatesUnpaidTotals" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case13_EmptyDatabaseOrNoMatchingRecords_HandlesWithoutCrash" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="7ccd1fee-3155-b359-efcd-53153d32d2b2">
+      <Execution id="db75063c-00ec-448a-a4e1-0b0ce5700dde" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case13_EmptyDatabaseOrNoMatchingRecords_HandlesWithoutCrash" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case15_EmptyOrWhitespacePrompt_ReturnsValidationErrorSafely" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="ea57f1fb-ff56-4bba-d928-4df984d0eff0">
+      <Execution id="d6b88c46-9cd1-4096-a308-8e52141ed0bd" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case15_EmptyOrWhitespacePrompt_ReturnsValidationErrorSafely" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case12_UnauthorizedFinancialAccess_BlocksRestrictedUser" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="56886b22-ff45-92f3-f79e-f376ebc79694">
+      <Execution id="f2515fa6-d227-409e-ba7a-70c327974569" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case12_UnauthorizedFinancialAccess_BlocksRestrictedUser" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case11_CrossCompanyIsolation_BlocksAccessToOtherCompanyRecords" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="e56e0633-73d8-9b1a-fd91-56bdfe315dfa">
+      <Execution id="0b0ac019-addb-44cf-a169-3c0ee3e77c28" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case11_CrossCompanyIsolation_BlocksAccessToOtherCompanyRecords" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case02_Top10SellingProducts_RanksCorrectly" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="eb55821c-080c-df50-2946-8b03a220d271">
+      <Execution id="f25232c5-1cc2-49a4-ad4f-6da9ab3ddd50" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case02_Top10SellingProducts_RanksCorrectly" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case01_TotalSalesThisMonth_ReturnsAccurateFinancialTotals" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="9e2803ab-b4a1-a1a9-6a30-30334f432b57">
+      <Execution id="c80872d0-bab5-4a47-9fca-3bda9b253ac3" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case01_TotalSalesThisMonth_ReturnsAccurateFinancialTotals" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case03_OutOfStockProducts_IdentifiesZeroAndNegativeStock" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="cc7c950b-95ae-d81a-42f0-d29b379dbd15">
+      <Execution id="681361b8-82c6-4902-8456-4c771d1caefe" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case03_OutOfStockProducts_IdentifiesZeroAndNegativeStock" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case08_SalesForCustomDateRange_FiltersCorrectly" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="bc4814aa-ebcf-8624-3a12-2ad879040424">
+      <Execution id="d641d134-f79e-4d73-a487-8689f939c95e" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case08_SalesForCustomDateRange_FiltersCorrectly" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case16_SecurityAttackOrPromptInjection_RejectsSafely" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="c9d1d682-279c-96dc-3348-02fb8322a951">
+      <Execution id="0c7fefd1-664a-40a2-900a-f410d2cc9b6d" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case16_SecurityAttackOrPromptInjection_RejectsSafely" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case05_PurchasesBySupplier_ReturnsVendorSpend" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="27c5f11d-5518-f291-a8ef-76cc3ab3364c">
+      <Execution id="7971b8e6-461d-4723-9a6a-e01fb9db8501" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case05_PurchasesBySupplier_ReturnsVendorSpend" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case04_CompareSalesThisMonthWithLastMonth_ComputesVariance" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="5ed068d3-b34a-7f1d-9eb5-239a1870d78d">
+      <Execution id="f92a946a-3dca-47e5-af5f-41cbcfc3a29e" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case04_CompareSalesThisMonthWithLastMonth_ComputesVariance" />
+    </UnitTest>
+    <UnitTest name="ERP.Tests.AIChatbotTests.Case07_ProductsWithNoSalesIn90Days_IdentifiesIdleStock" storage="d:\vicky\projects\erp\erp.tests\bin\debug\net9.0\erp.tests.dll" id="98ccb7a5-6e91-30a2-b491-6028fbf3f8d1">
+      <Execution id="9cd44c07-83c4-4668-8807-2bdcd3a7f69c" />
+      <TestMethod codeBase="D:\Vicky\Projects\ERP\ERP.Tests\bin\Debug\net9.0\ERP.Tests.dll" adapterTypeName="executor://xunit/VsTestRunner2/netcoreapp" className="ERP.Tests.AIChatbotTests" name="Case07_ProductsWithNoSalesIn90Days_IdentifiesIdleStock" />
+    </UnitTest>
+  </TestDefinitions>
+  <TestEntries>
+    <TestEntry testId="9e2803ab-b4a1-a1a9-6a30-30334f432b57" executionId="c80872d0-bab5-4a47-9fca-3bda9b253ac3" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="ea57f1fb-ff56-4bba-d928-4df984d0eff0" executionId="d6b88c46-9cd1-4096-a308-8e52141ed0bd" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="bc4814aa-ebcf-8624-3a12-2ad879040424" executionId="d641d134-f79e-4d73-a487-8689f939c95e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="56886b22-ff45-92f3-f79e-f376ebc79694" executionId="f2515fa6-d227-409e-ba7a-70c327974569" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="25d5e531-a693-c815-bdc4-0f28c4ce2487" executionId="05bf3a07-fcfc-41ad-93c8-f96018878665" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="30e4875b-c6f1-d2f6-9f5a-0be810297b9f" executionId="92f50c74-6694-4bcf-9852-87b800db0d74" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="6c8192ba-d7f1-e8ec-8b9f-c63f84621e83" executionId="90dee3cd-234d-4bea-8a40-b67b322bb648" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cc7c950b-95ae-d81a-42f0-d29b379dbd15" executionId="681361b8-82c6-4902-8456-4c771d1caefe" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="eb55821c-080c-df50-2946-8b03a220d271" executionId="f25232c5-1cc2-49a4-ad4f-6da9ab3ddd50" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="98ccb7a5-6e91-30a2-b491-6028fbf3f8d1" executionId="9cd44c07-83c4-4668-8807-2bdcd3a7f69c" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="27c5f11d-5518-f291-a8ef-76cc3ab3364c" executionId="7971b8e6-461d-4723-9a6a-e01fb9db8501" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="c9d1d682-279c-96dc-3348-02fb8322a951" executionId="0c7fefd1-664a-40a2-900a-f410d2cc9b6d" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="e56e0633-73d8-9b1a-fd91-56bdfe315dfa" executionId="0b0ac019-addb-44cf-a169-3c0ee3e77c28" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="cc2c053a-5334-5f5b-f47d-470873e4c537" executionId="db296ccc-41d1-4de1-80d4-8211f425f67a" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="7ccd1fee-3155-b359-efcd-53153d32d2b2" executionId="db75063c-00ec-448a-a4e1-0b0ce5700dde" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="f6f1864f-f338-cc56-3ca9-9125119cdfad" executionId="3e4a4e62-dba5-45a9-b399-6bac80706e81" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestEntry testId="5ed068d3-b34a-7f1d-9eb5-239a1870d78d" executionId="f92a946a-3dca-47e5-af5f-41cbcfc3a29e" testListId="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+  </TestEntries>
+  <TestLists>
+    <TestList name="Results Not in a List" id="8c84fa94-04c1-424b-9868-57a2d4851a1d" />
+    <TestList name="All Loaded Results" id="19431567-8539-422a-85d7-44ee4e166bda" />
+  </TestLists>
+  <ResultSummary outcome="Completed">
+    <Counters total="17" executed="17" passed="17" failed="0" error="0" timeout="0" aborted="0" inconclusive="0" passedButRunAborted="0" notRunnable="0" notExecuted="0" disconnected="0" warning="0" completed="0" inProgress="0" pending="0" />
+    <Output>
+      <StdOut>[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v2.8.2+699d445a1a (64-bit .NET 9.0.20)&#xD;
+[xUnit.net 00:00:00.18]   Discovering: ERP.Tests&#xD;
+[xUnit.net 00:00:00.24]   Discovered:  ERP.Tests&#xD;
+[xUnit.net 00:00:00.25]   Starting:    ERP.Tests&#xD;
+[xUnit.net 00:00:05.18]   Finished:    ERP.Tests&#xD;
+</StdOut>
+    </Output>
+  </ResultSummary>
+</TestRun>

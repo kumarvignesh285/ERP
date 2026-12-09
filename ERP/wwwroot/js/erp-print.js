@@ -1,8 +1,8 @@
 window.ErpPrint = (function () {
     var companyCache = null;
 
-    function loadCompany() {
-        if (companyCache) {
+    function loadCompany(forceRefresh) {
+        if (companyCache && !forceRefresh) {
             return $.Deferred().resolve(companyCache).promise();
         }
         return $.getJSON('/api/erp/company').then(function (data) {
@@ -11,8 +11,9 @@ window.ErpPrint = (function () {
         });
     }
 
-    function formatMoney(value) {
-        return '₹' + Number(value || 0).toFixed(2);
+    function formatMoney(value, symbol) {
+        var sym = symbol || (companyCache && companyCache.printSettings && companyCache.printSettings.currencySymbol) || '₹';
+        return sym + Number(value || 0).toFixed(2);
     }
 
     function formatDate(value) {
@@ -129,19 +130,33 @@ window.ErpPrint = (function () {
             '  <polygon points="0,0 400,0 350,100 0,100" fill="#1e3a8a" />' +
             '</svg>';
 
-        return topWaveSvg +
+        var ps = company.printSettings || {};
+        var compName = company.companyName || 'VMR Qubrix Enterprises';
+        var compLogo = company.logo || '/images/company-logo.png';
+        var showLogo = ps.printCompanyLogo !== false;
+        var headerTitle = (ps.invoiceHeaderTitle || billTitle || 'INVOICE');
+        var termsText = ps.termsAndConditions || 'Payment Terms: Spot Payment (Due Immediately upon Receipt)';
+        var showTerms = ps.showTermsAndConditions !== false;
+        var footerNote = ps.billFooterNote || company.billFooterNote || 'Thank You For Your Business';
+        var signatoryLabel = ps.authorizedSignatoryLabel || 'Authorized Signatory';
+        var showBank = ps.showBankDetailsOnInvoice !== false && company.bankDetails;
+        var watermarkHtml = (ps.watermarkType && ps.watermarkType !== 'None')
+            ? '<div style="position:fixed;top:45%;left:50%;transform:translate(-50%,-50%) rotate(-30deg);font-size:84px;font-weight:900;color:rgba(15,23,42,0.06);z-index:0;pointer-events:none;text-transform:uppercase;">' + ps.watermarkType + '</div>'
+            : '';
+
+        return watermarkHtml + topWaveSvg +
             
             // High-resolution logo overlay inside top blue polygon
             '<div class="header-overlay-text" style="position: absolute; top: 15px; left: 30px; z-index: 10; display: flex; align-items: center; gap: 15px;">' +
-            '  <img src="/images/company-logo.png" alt="Company Logo" style="height: 55px; width: auto; object-fit: contain; filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.3));" />' +
+            (showLogo ? '<img src="' + compLogo + '" alt="Company Logo" style="height: 55px; width: auto; object-fit: contain; filter: drop-shadow(0px 2px 4px rgba(0,0,0,0.3));" />' : '') +
             '  <div>' +
-            '    <div style="font-weight: 800; font-size: 22px; color: #ffffff !important; letter-spacing: 0.5px; line-height: 1.1;">VMR POWER TOOLS</div>' +
-            '    <div style="font-weight: 500; font-size: 11px; color: #ffffff !important; opacity: 0.8; letter-spacing: 1px; text-transform: uppercase;">Quality & Reliability</div>' +
+            '    <div style="font-weight: 800; font-size: 22px; color: #ffffff !important; letter-spacing: 0.5px; line-height: 1.1;">' + compName + '</div>' +
+            '    <div style="font-weight: 500; font-size: 11px; color: #ffffff !important; opacity: 0.8; letter-spacing: 1px; text-transform: uppercase;">VMR Qubrix ERP</div>' +
             '  </div>' +
             '</div>' +
             
             '<div class="text-end" style="position: absolute; top: 15px; right: 40px; z-index: 10;">' +
-            '  <div style="font-size: 38px; font-weight: 800; color: #1e3a8a; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 2px;">' + billTitle + '</div>' +
+            '  <div style="font-size: 32px; font-weight: 800; color: #1e3a8a; letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 2px;">' + headerTitle + '</div>' +
             '  <div style="font-size: 13px; color: #475569;"><strong>Invoice Number:</strong> #' + invoice.invoiceNumber + '</div>' +
             '  <div style="font-size: 13px; color: #475569;"><strong>Invoice Date:</strong> ' + formatDate(invoice.invoiceDate) + '</div>' +
             '</div>' +
@@ -149,7 +164,7 @@ window.ErpPrint = (function () {
             '<div class="invoice-wrapper" style="padding-top: 170px; padding-bottom: 30px;">' +
             '  <div class="row" style="margin-top: 15px; margin-bottom: 45px; padding: 0 10px;">' +
             '    <div class="col-6">' +
-            '      <div class="text-uppercase small text-muted font-weight-bold mb-2" style="color: #1e3a8a !important; letter-spacing: 0.5px;">Invoice To:</div>' +
+            '      <div class="text-uppercase small text-muted font-weight-bold mb-2" style="color: #1e3a8a !important; letter-spacing: 0.5px;">' + (partyTitle || 'Invoice To') + ':</div>' +
             '      <div class="fw-bold text-dark fs-5 mb-2">' + clientDetails.name + '</div>' +
             '      <div class="text-muted" style="line-height: 1.6; font-size: 13px;">' +
             '        ' + clientAddress + '<br/>' +
@@ -160,7 +175,7 @@ window.ErpPrint = (function () {
             '    </div>' +
             '    <div class="col-6 text-end">' +
             '      <div class="text-uppercase small text-muted font-weight-bold mb-2" style="color: #1e3a8a !important; letter-spacing: 0.5px;">Invoice From:</div>' +
-            '      <div class="fw-bold text-dark fs-5 mb-2">VMR Power Tools</div>' +
+            '      <div class="fw-bold text-dark fs-5 mb-2">' + compName + '</div>' +
             '      <div class="text-muted" style="line-height: 1.6; font-size: 13px;">' +
             '        ' + companyAddress + '<br/>' +
             (company.phone ? '        Phone: ' + company.phone + '<br/>' : '') +
@@ -184,6 +199,7 @@ window.ErpPrint = (function () {
 
             '  <div class="row mt-5" style="padding-top: 15px;">' +
             '    <div class="col-7">' +
+            (showBank ? '<div class="p-2 border rounded bg-light small"><strong style="color:#1e3a8a;">Bank Payment Details:</strong><br/>' + company.bankDetails + '</div>' : '') +
             '    </div>' +
             '    <div class="col-5">' +
             '      <div class="d-flex justify-content-between mb-2">' +
@@ -206,21 +222,20 @@ window.ErpPrint = (function () {
             // Dynamic footer container with terms on left, signature on right
             '<div class="invoice-footer" style="position: relative; min-height: 120px; width: 100%; page-break-inside: avoid; margin-top: 50px; border-top: 1px solid #cbd5e1; padding-top: 20px;">' +
             '  <div style="position: absolute; top: 20px; left: 40px; width: 60%;">' +
-            '    <div class="fw-bold text-dark mb-1" style="font-size: 13px; color: #1e3a8a !important;">Terms & Conditions:</div>' +
-            '    <div class="text-muted" style="font-size: 12px; line-height: 1.4; margin-bottom: 12px;">Payment Terms: Spot Payment (Due Immediately upon Receipt)</div>' +
-            '    <div class="fw-bold" style="font-size: 15px; color: #475569; letter-spacing: 0.5px;">Thank You For Your Business</div>' +
+            (showTerms ? ('    <div class="fw-bold text-dark mb-1" style="font-size: 13px; color: #1e3a8a !important;">Terms & Conditions:</div>' +
+            '    <div class="text-muted" style="font-size: 12px; line-height: 1.4; margin-bottom: 12px; white-space: pre-line;">' + termsText + '</div>') : '') +
+            '    <div class="fw-bold" style="font-size: 14px; color: #475569; letter-spacing: 0.5px;">' + footerNote + '</div>' +
             '  </div>' +
             '  <div style="position: absolute; top: 20px; right: 40px; text-align: right; width: 30%;">' +
-            '    <div class="signature-font" style="margin-bottom: 5px;">Vinoth Kumar R</div>' +
-            '    <div style="display: inline-block; width: 150px; border-top: 1px solid #cbd5e1; padding-top: 5px;" class="small text-muted font-weight-bold text-uppercase text-center">' +
-            '      Authorized Signatory' +
+            '    <div style="display: inline-block; min-width: 180px; border-top: 1px solid #cbd5e1; padding-top: 8px; margin-top: 32px;" class="small text-muted font-weight-bold text-uppercase text-center">' +
+            signatoryLabel +
             '    </div>' +
             '  </div>' +
             '</div>';
     }
 
     function printSalesInvoice(invoice) {
-        loadCompany().then(function (company) {
+        loadCompany(true).then(function (company) {
             var partyName = invoice.customerName || (invoice.customer && invoice.customer.customerName) || ('Customer #' + invoice.customerId);
             var bodyHtml = generateInvoiceHtml(company, invoice, "INVOICE", "Invoice to", partyName);
             openPrintWindow('Invoice ' + invoice.invoiceNumber, bodyHtml);
@@ -228,7 +243,7 @@ window.ErpPrint = (function () {
     }
 
     function printPurchaseInvoice(invoice) {
-        loadCompany().then(function (company) {
+        loadCompany(true).then(function (company) {
             var partyName = invoice.supplierName || (invoice.supplier && invoice.supplier.supplierName) || ('Supplier #' + invoice.supplierId);
             var bodyHtml = generateInvoiceHtml(company, invoice, "PURCHASE", "Supplier", partyName);
             openPrintWindow('Purchase ' + invoice.invoiceNumber, bodyHtml);

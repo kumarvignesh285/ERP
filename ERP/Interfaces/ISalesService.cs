@@ -34,4 +34,16 @@ public interface ISalesService
     Task<SalesReturn?> GetReturnByIdAsync(int id);
     Task<SalesReturn> SaveReturnAsync(SalesReturn salesReturn);
     Task<(bool Success, string Message)> DeleteReturnAsync(int id);
+    Task<List<SalesInvoice>> GetInvoicesByCustomerIdAsync(int customerId);
+    Task<List<ERP.ViewModels.ReturnItemDto>> GetReturnableInvoiceItemsAsync(int invoiceId, int? excludeReturnId = null);
+
+    // Sales Workflow Conversions & Document Links
+    Task<SalesOrder> ConvertQuotationToOrderAsync(int quotationId);
+    Task<DeliveryChallan> ConvertOrderToChallanAsync(int orderId);
+    Task<SalesInvoice> ConvertOrderToInvoiceAsync(int orderId);
+    Task<List<SalesQuotation>> GetQuotationsByCustomerIdAsync(int customerId);
+    Task<List<SalesOrder>> GetOrdersByCustomerIdAsync(int customerId);
+    Task<List<DeliveryChallan>> GetChallansByCustomerIdAsync(int customerId);
+    Task<List<ERP.ViewModels.OrderItemPendingDto>> GetOrderPendingItemsForDeliveryAsync(int orderId);
+    Task<List<ERP.ViewModels.OrderItemPendingDto>> GetOrderItemsForInvoicingAsync(int orderId);
 }

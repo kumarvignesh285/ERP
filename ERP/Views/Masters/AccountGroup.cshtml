@@ -1,7 +1,9 @@
-@model IEnumerable<ERP.Models.AccountGroup>
+@model AccountGroupPageViewModel
 @{
     ViewData["Title"] = "Account Group Master";
 }
+
+@Html.AntiForgeryToken()
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h4 class="m-0 font-weight-bold text-primary"><i class="fa-solid fa-folder me-2"></i> Account Groups List</h4>
@@ -16,22 +18,33 @@
                     <tr>
                         <th>ID</th>
                         <th>Group Name</th>
+                        <th>Parent Group</th>
                         <th>Type</th>
                         <th>Description</th>
                         <th class="text-center no-print">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var g in Model)
+                    @foreach (var g in Model.AccountGroups)
                     {
                         <tr id="row-@g.Id">
                             <td>@g.Id</td>
                             <td class="font-weight-bold text-dark">@g.GroupName</td>
+                            <td>
+                                @if (g.ParentGroup != null)
+                                {
+                                    <span class="badge bg-light text-primary border"><i class="fa-solid fa-turn-up fa-rotate-90 me-1"></i>@g.ParentGroup.GroupName</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Primary Group</span>
+                                }
+                            </td>
                             <td><span class="badge bg-light text-primary">@g.GroupType</span></td>
                             <td>@g.Description</td>
                             <td class="text-center no-print">
                                 <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { g.Id, g.GroupName, g.GroupType, g.Description })" onclick="editGroup(this)"><i class="fa-solid fa-pen-to-square"></i></button>
+                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { g.Id, g.GroupName, g.GroupType, g.ParentGroupId, g.Description })" onclick="editGroup(this)"><i class="fa-solid fa-pen-to-square"></i></button>
                                     <button class="btn btn-sm btn-outline-danger" onclick="deleteGroup(@g.Id)"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                             </td>
@@ -51,26 +64,42 @@
                 <h5 class="modal-title" id="modalTitle">Add Account Group</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
-            <form asp-action="SaveAccountGroup" method="post" id="groupForm">
+            <form asp-controller="Masters" asp-action="SaveAccountGroup" method="post" id="groupForm">
+                @Html.AntiForgeryToken()
                 <div class="modal-body">
-                    <input type="hidden" id="Id" name="Id" value="0" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+                    <input type="hidden" asp-for="Form.Id" id="Id" value="0" />
                     <div class="mb-3">
-                        <label class="form-label font-weight-semibold">Group Name *</label>
-                        <input type="text" id="GroupName" name="GroupName" class="form-control" required />
+                        <label asp-for="Form.GroupName" class="form-label font-weight-semibold">Group Name *</label>
+                        <input asp-for="Form.GroupName" id="GroupName" class="form-control" required />
+                        <span asp-validation-for="Form.GroupName" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label font-weight-semibold">Group Type *</label>
-                        <select id="GroupType" name="GroupType" class="form-select" required>
+                        <label asp-for="Form.ParentGroupId" class="form-label font-weight-semibold">Parent Account Group</label>
+                        <select asp-for="Form.ParentGroupId" id="ParentGroupId" class="form-select select2">
+                            <option value="">-- None (Primary Group) --</option>
+                            @foreach (var parent in Model.ParentGroups)
+                            {
+                                <option value="@parent.Id">@parent.GroupName (@parent.GroupType)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Form.ParentGroupId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Form.GroupType" class="form-label font-weight-semibold">Group Type *</label>
+                        <select asp-for="Form.GroupType" id="GroupType" class="form-select" required>
                             <option value="Asset">Asset</option>
                             <option value="Liability">Liability</option>
                             <option value="Equity">Equity</option>
                             <option value="Income">Income</option>
                             <option value="Expense">Expense</option>
                         </select>
+                        <span asp-validation-for="Form.GroupType" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label font-weight-semibold">Description</label>
-                        <textarea id="Description" name="Description" class="form-control" rows="2"></textarea>
+                        <label asp-for="Form.Description" class="form-label font-weight-semibold">Description</label>
+                        <textarea asp-for="Form.Description" id="Description" class="form-control" rows="2"></textarea>
+                        <span asp-validation-for="Form.Description" class="text-danger small mt-1 d-block"></span>
                     </div>
                 </div>
                 <div class="modal-footer">
@@ -83,6 +112,7 @@
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         var bootstrapModal;
         $(function () {
@@ -101,6 +131,7 @@
             ErpApp.clearFieldErrors('#groupForm');
             document.getElementById('groupForm').reset();
             document.getElementById('Id').value = "0";
+            $('#ParentGroupId').val('').trigger('change');
             document.getElementById('modalTitle').innerText = "Add Account Group";
             document.getElementById('submitBtn').innerText = "Save";
             bootstrapModal.show();
@@ -113,6 +144,8 @@
             document.getElementById('Id').value = window.getVal(g, 'id');
             document.getElementById('GroupName').value = window.getVal(g, 'groupName');
             document.getElementById('GroupType').value = window.getVal(g, 'groupType');
+            var parentId = window.getVal(g, 'parentGroupId') || '';
+            $('#ParentGroupId').val(parentId).trigger('change');
             document.getElementById('Description').value = window.getVal(g, 'description') || "";
             document.getElementById('modalTitle').innerText = "Edit Account Group";
             document.getElementById('submitBtn').innerText = "Save Changes";

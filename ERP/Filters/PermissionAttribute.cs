@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using ERP.Interfaces;
+using ERP.Models;
+using ERP.Data;
+using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Threading.Tasks;
 
@@ -33,7 +36,7 @@ public class PermissionFilter : IAsyncActionFilter
         var controller = context.RouteData.Values["controller"]?.ToString() ?? string.Empty;
         var actionName = context.RouteData.Values["action"]?.ToString() ?? string.Empty;
 
-        var pageName = ResolvePageName(controller, actionName);
+        var pageName = ResolvePageName(controller, actionName, context);
         if (string.IsNullOrEmpty(pageName))
         {
             pageName = _screenName;
@@ -77,7 +80,7 @@ public class PermissionFilter : IAsyncActionFilter
         await next();
     }
 
-    private string ResolvePageName(string controller, string action)
+    public static string ResolvePageName(string controller, string action, ActionExecutingContext context)
     {
         if (string.IsNullOrEmpty(controller) || string.IsNullOrEmpty(action)) return string.Empty;
 
@@ -130,6 +133,12 @@ public class PermissionFilter : IAsyncActionFilter
             if (action.Contains("adjustment")) return "Stock Adjustment";
             if (action.Contains("verification") || action.Contains("physical")) return "Physical Stock";
         }
+        else if (controller == "barcode" || controller == "barcodeapi")
+        {
+            if (action.Contains("settings") && !string.Equals(context.HttpContext.Request.Method, "GET", StringComparison.OrdinalIgnoreCase))
+                return "Master Settings";
+            return "Barcode Management";
+        }
         else if (controller == "accounts")
         {
             if (action.Contains("receipt")) return "Receipt Voucher";
@@ -140,19 +149,67 @@ public class PermissionFilter : IAsyncActionFilter
             if (action.Contains("credit")) return "Credit Note";
             if (action.Contains("cash")) return "Cash Book";
             if (action.Contains("bank")) return "Bank Book";
+            if (action.Contains("voucher"))
+            {
+                if (context.ActionArguments.TryGetValue("voucher", out var vObj) && vObj is Voucher v && !string.IsNullOrWhiteSpace(v.VoucherType))
+                {
+                    return v.VoucherType switch
+                    {
+                        "Receipt" => "Receipt Voucher",
+                        "Payment" => "Payment Voucher",
+                        "Contra" => "Contra Voucher",
+                        "Journal" => "Journal Voucher",
+                        "DebitNote" => "Debit Note",
+                        "CreditNote" => "Credit Note",
+                        _ => "Journal Voucher"
+                    };
+                }
+
+                if (context.ActionArguments.TryGetValue("id", out var idObj) && idObj is int id && id > 0)
+                {
+                    var db = context.HttpContext.RequestServices.GetService(typeof(AppDbContext)) as AppDbContext;
+                    if (db != null)
+                    {
+                        var vType = db.Vouchers.Where(x => x.Id == id).Select(x => x.VoucherType).FirstOrDefault();
+                        if (!string.IsNullOrEmpty(vType))
+                        {
+                            return vType switch
+                            {
+                                "Receipt" => "Receipt Voucher",
+                                "Payment" => "Payment Voucher",
+                                "Contra" => "Contra Voucher",
+                                "Journal" => "Journal Voucher",
+                                "DebitNote" => "Debit Note",
+                                "CreditNote" => "Credit Note",
+                                _ => "Journal Voucher"
+                            };
+                        }
+                    }
+                }
+
+                return "Journal Voucher";
+            }
         }
         else if (controller == "reports")
         {
             if (action.Contains("sales")) return "Sales Reports";
             if (action.Contains("purchase")) return "Purchase Reports";
             if (action.Contains("inventory")) return "Inventory Reports";
-            if (action.Contains("accounting")) return "Accounting Reports";
+            if (action.Contains("accounting") || action.Contains("account")) return "Accounts Reports";
+            if (action.Contains("gst")) return "GST Reports";
+            if (action.Contains("customer")) return "Customer Reports";
+            if (action.Contains("supplier")) return "Supplier Reports";
+            if (action.Contains("audit") || action.Contains("employee")) return "Employee & Audit Reports";
+            if (action.Contains("bi") || action.Contains("intelligence") || action.Contains("analytics")) return "Business Intelligence";
+            if (action.Contains("dashboard") || action.Contains("index") || action == "") return "Reports Dashboard";
+            if (action.Contains("export")) return "Reports";
         }
         else if (controller == "settings")
         {
             if (action.Contains("user") || action.Contains("deleteuser") || action.Contains("saveuser")) return "User Management";
             if (action.Contains("role")) return "Role Configuration";
             if (action.Contains("company")) return "Company Setup";
+            if (action.Contains("mastersettings") || action.Contains("branch") || action.Contains("revertbranch") || action.Contains("previewdoc")) return "Master Settings";
             if (action.Contains("system") || action.Contains("config")) return "System Settings";
         }
 
@@ -164,11 +221,21 @@ public class PermissionFilter : IAsyncActionFilter
         if (string.IsNullOrEmpty(actionName)) return defaultAction;
         actionName = actionName.ToLowerInvariant();
 
-        if (actionName.StartsWith("delete") || actionName.StartsWith("remove"))
+        if (actionName.StartsWith("delete") || actionName.StartsWith("remove") || 
+            actionName.StartsWith("clear") || actionName.StartsWith("purge") || 
+            actionName.StartsWith("wipe") || actionName.StartsWith("destroy") || 
+            actionName.StartsWith("reset") || actionName.StartsWith("truncate"))
         {
             return "delete";
         }
-        if (actionName.StartsWith("save") || actionName.StartsWith("update") || actionName.StartsWith("edit") || actionName.StartsWith("add") || actionName.StartsWith("create") || actionName.StartsWith("post"))
+        if (actionName.StartsWith("save") || actionName.StartsWith("update") || 
+            actionName.StartsWith("edit") || actionName.StartsWith("add") || 
+            actionName.StartsWith("create") || actionName.StartsWith("post") || 
+            actionName.StartsWith("bulk") || actionName.StartsWith("upload") || 
+            actionName.StartsWith("import") || actionName.StartsWith("commit") || 
+            actionName.StartsWith("sync") || actionName.StartsWith("process") ||
+            actionName.StartsWith("generate") || actionName.StartsWith("set") ||
+            actionName.StartsWith("toggle") || actionName.StartsWith("register"))
         {
             return "edit";
         }

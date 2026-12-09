@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace ERP.Controllers;
 
-[AllowAnonymous]
+[Authorize(Roles = "Super Admin,Admin")]
 [Route("swagger")]
 public class SwaggerController : Controller
 {
@@ -29,7 +29,7 @@ public class SwaggerController : Controller
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SmartERP API Docs</title>
+    <title>VMR Qubrix API Docs</title>
     <style>
         body { margin: 0; font-family: Inter, Segoe UI, Arial, sans-serif; background: #f4f8fb; color: #1e3a5f; }
         header { padding: 28px 36px; background: #fff; border-bottom: 1px solid #d5e3ef; }
@@ -43,7 +43,7 @@ public class SwaggerController : Controller
 </head>
 <body>
     <header>
-        <h1>SmartERP Controller Routes</h1>
+        <h1>VMR Qubrix Controller Routes</h1>
         <div>OpenAPI JSON: <a href="/swagger/v1/swagger.json">/swagger/v1/swagger.json</a></div>
     </header>
     <main>
@@ -78,9 +78,9 @@ public class SwaggerController : Controller
             openapi = "3.0.1",
             info = new
             {
-                title = "SmartERP Routes",
+                title = "VMR Qubrix Routes",
                 version = "v1",
-                description = "All routed SmartERP controller actions. MVC view routes return HTML; API/AJAX routes return JSON or redirects depending on the action."
+                description = "All routed VMR Qubrix controller actions. MVC view routes return HTML; API/AJAX routes return JSON or redirects depending on the action."
             },
             paths
         });

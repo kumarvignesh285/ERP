@@ -14,12 +14,18 @@ public class ErpApiController : ControllerBase
     private readonly AppDbContext _context;
     private readonly IMasterService _masterService;
     private readonly ICompanyContext _companyContext;
+    private readonly ISettingsService? _settingsService;
 
-    public ErpApiController(AppDbContext context, IMasterService masterService, ICompanyContext companyContext)
+    public ErpApiController(
+        AppDbContext context,
+        IMasterService masterService,
+        ICompanyContext companyContext,
+        ISettingsService? settingsService = null)
     {
         _context = context;
         _masterService = masterService;
         _companyContext = companyContext;
+        _settingsService = settingsService;
     }
 
     [HttpGet("company")]
@@ -27,6 +33,11 @@ public class ErpApiController : ControllerBase
     {
         var company = await _masterService.GetCompanyAsync();
         if (company == null) return Ok(new { });
+
+        Dictionary<string, string>? settings = _settingsService != null
+            ? await _settingsService.GetEffectiveSettingsDictionaryAsync(company.Id)
+            : null;
+
         return Ok(new
         {
             company.Id,
@@ -36,6 +47,7 @@ public class ErpApiController : ControllerBase
             company.City,
             company.State,
             company.Country,
+            company.Pincode,
             company.Phone,
             company.Email,
             company.Website,
@@ -48,7 +60,24 @@ public class ErpApiController : ControllerBase
             company.SalesBillPrefix,
             company.SalesBillNextNumber,
             company.PurchaseBillPrefix,
-            company.PurchaseBillNextNumber
+            company.PurchaseBillNextNumber,
+            PrintSettings = settings == null ? null : new
+            {
+                InvoiceTemplate = settings.GetValueOrDefault("InvoiceTemplate", "Standard"),
+                PaperSize = settings.GetValueOrDefault("PaperSize", "A4"),
+                PrintCompanyLogo = settings.GetValueOrDefault("PrintCompanyLogo", "true") == "true",
+                WatermarkType = settings.GetValueOrDefault("WatermarkType", "None"),
+                ShowTermsAndConditions = settings.GetValueOrDefault("ShowTermsAndConditions", "true") == "true",
+                TermsAndConditions = settings.GetValueOrDefault("TermsAndConditions", ""),
+                InvoiceHeaderTitle = settings.GetValueOrDefault("InvoiceHeaderTitle", company.BillType ?? "TAX INVOICE"),
+                ShowHsnColumn = settings.GetValueOrDefault("ShowHsnColumn", "true") == "true",
+                AuthorizedSignatoryLabel = settings.GetValueOrDefault("AuthorizedSignatoryLabel", $"For {company.CompanyName}"),
+                BillFooterNote = settings.GetValueOrDefault("BillFooterNote", company.BillFooterNote ?? "Thank you for your business"),
+                ShowBankDetailsOnInvoice = settings.GetValueOrDefault("ShowBankDetailsOnInvoice", "true") == "true",
+                EnableUpiQrCode = settings.GetValueOrDefault("EnableUpiQrCode", "true") == "true",
+                UpiVpaId = settings.GetValueOrDefault("UpiVpaId", ""),
+                CurrencySymbol = settings.GetValueOrDefault("CurrencySymbol", "₹")
+            }
         });
     }
 

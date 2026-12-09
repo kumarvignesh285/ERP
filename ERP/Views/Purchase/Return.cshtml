@@ -3,6 +3,8 @@
     ViewData["Title"] = "Purchase Return";
 }
 
+@Html.AntiForgeryToken()
+
 <div id="listView">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
@@ -39,9 +41,10 @@
                     <thead class="table-light text-uppercase fs-8 fw-bold text-muted">
                         <tr>
                             <th>Return No</th>
+                            <th>Invoice No</th>
                             <th>Date</th>
                             <th>Supplier</th>
-                            <th>Grand Total</th>
+                            <th class="text-end">Grand Total</th>
                             <th>Remarks</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
@@ -51,11 +54,12 @@
                         {
                             <tr id="row-@r.Id">
                                 <td class="fw-bold text-primary">@r.ReturnNumber</td>
+                                <td class="fw-semibold text-secondary">@(r.PurchaseInvoice?.InvoiceNumber ?? "-")</td>
                                 <td>@r.ReturnDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@r.Supplier?.SupplierName</td>
-                                <td class="fw-bold text-dark">₹@r.GrandTotal.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@r.GrandTotal.ToString("N2")</td>
                                 <td class="fs-8 text-muted">@r.Notes</td>
-                                <td class="text-center no-print">
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
                                         <button class="btn btn-sm btn-outline-danger" onclick="deleteReturn(@r.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                     </div>
@@ -75,31 +79,51 @@
         <button class="btn btn-outline-secondary" onclick="hideForm()"><i class="fa-solid fa-arrow-left me-1"></i> Back to List</button>
     </div>
 
-    <div class="card">
-        <div class="card-body">
-            <form id="returnForm">
-                <div class="row">
-                    <div class="col-md-2 mb-3">
-                        <label class="form-label font-weight-semibold">Return Number *</label>
-                        <input type="text" id="ReturnNumber" class="form-control" required />
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-4">
+            <form asp-controller="Purchase" asp-action="SaveReturn" method="post" id="returnForm">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+                <input type="hidden" asp-for="Form!.Id" id="Id" value="0" />
+                <div class="row g-3 mb-4">
+                    <div class="col-12 col-sm-6 col-md-3">
+                        <label asp-for="Form!.ReturnNumber" class="form-label font-weight-semibold">Return Number *</label>
+                        <input asp-for="Form!.ReturnNumber" id="ReturnNumber" class="form-control" required readonly />
+                        <span asp-validation-for="Form!.ReturnNumber" class="text-danger small mt-1 d-block"></span>
                     </div>
-                    <div class="col-md-2 mb-3">
-                        <label class="form-label font-weight-semibold">Date *</label>
-                        <input type="date" id="ReturnDate" class="form-control" required value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                    <div class="col-12 col-sm-6 col-md-2">
+                        <label asp-for="Form!.ReturnDate" class="form-label font-weight-semibold">Date *</label>
+                        <input asp-for="Form!.ReturnDate" type="date" id="ReturnDate" class="form-control" required />
+                        <span asp-validation-for="Form!.ReturnDate" class="text-danger small mt-1 d-block"></span>
                     </div>
-                    <div class="col-md-3 mb-3">
-                        <label class="form-label font-weight-semibold">Supplier *</label>
-                        <select id="SupplierId" class="form-select select2" required>
+                    <div class="col-12 col-sm-6 col-md-3">
+                        <label asp-for="Form!.SupplierId" class="form-label font-weight-semibold">Supplier *</label>
+                        <select asp-for="Form!.SupplierId" id="SupplierId" class="form-select select2" onchange="onSupplierSelect(this)" required>
                             <option value="">Select Supplier</option>
                             @foreach (var s in Model.Suppliers)
                             {
                                 <option value="@s.Id">@s.SupplierName</option>
                             }
                         </select>
+                        <span asp-validation-for="Form!.SupplierId" class="text-danger small mt-1 d-block"></span>
                     </div>
-                    <div class="col-md-5 mb-3 align-self-end text-end">
-                        <div class="form-check mb-2 d-inline-block text-start">
-                            <input class="form-check-input" type="checkbox" id="WithGST" name="WithGST" onchange="toggleGST(this)" />
+                    <div class="col-12 col-sm-6 col-md-2">
+                        <label asp-for="Form!.PurchaseInvoiceId" class="form-label font-weight-semibold">Original Invoice</label>
+                        <select asp-for="Form!.PurchaseInvoiceId" id="PurchaseInvoiceId" class="form-select select2" onchange="onInvoiceSelect(this)">
+                            <option value="">Select Invoice (Optional)</option>
+                            @if (Model.Invoices != null)
+                            {
+                                foreach (var inv in Model.Invoices)
+                                {
+                                    <option value="@inv.Id" data-supplier-id="@inv.SupplierId">@inv.InvoiceNumber (@inv.InvoiceDate.ToString("dd-MM-yyyy"))</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.PurchaseInvoiceId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-2 align-self-center pt-3">
+                        <div class="form-check form-switch mb-0">
+                            <input class="form-check-input" type="checkbox" asp-for="Form!.WithGST" id="WithGST" onchange="toggleGST(this)" />
                             <label class="form-check-label font-weight-bold" for="WithGST">
                                 With GST
                             </label>
@@ -107,19 +131,27 @@
                     </div>
                 </div>
 
-                <hr />
+                <hr class="my-4" />
 
-                <h5>Line Items</h5>
-                <div class="table-responsive mb-3">
-                    <table class="table table-bordered align-middle" id="itemsTable">
-                        <thead class="table-light">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="m-0 fw-bold text-dark"><i class="fa-solid fa-list-check me-2 text-primary"></i> Line Items</h5>
+                    <button type="button" class="btn btn-add-line-item shadow-xs" onclick="addRow()">
+                        <i class="fa-solid fa-plus"></i> Add Line Item
+                    </button>
+                </div>
+
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered align-middle shadow-sm" id="itemsTable">
+                        <thead class="table-light text-uppercase fs-8 fw-bold text-muted">
                             <tr>
-                                <th style="width: 40%">Product *</th>
-                                <th style="width: 15%">Quantity *</th>
-                                <th style="width: 15%">Rate *</th>
-                                <th style="width: 10%" class="gst-column">GST %</th>
-                                <th style="width: 15%">Total</th>
-                                <th style="width: 5%" class="text-center">Action</th>
+                                <th>Product *</th>
+                                <th class="w-100px text-center">Invoiced Qty</th>
+                                <th class="w-100px text-center">Available Qty</th>
+                                <th class="w-120px">Return Qty *</th>
+                                <th class="w-120px">Rate *</th>
+                                <th class="w-100px gst-column">GST %</th>
+                                <th class="w-150px">Total</th>
+                                <th class="w-60px text-center">Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -127,32 +159,33 @@
                     </table>
                 </div>
 
-                <div class="d-flex justify-content-between mb-4">
-                    <button type="button" class="btn btn-outline-primary" onclick="addRow()"><i class="fa-solid fa-plus me-1"></i> Add Row</button>
-                    <div class="text-end" style="width: 300px;">
+                <div class="d-flex justify-content-between flex-wrap gap-3 mb-4">
+                    <div class="flex-grow-1 w-100" style="max-width: 500px;">
+                        <label asp-for="Form!.Notes" class="form-label font-weight-semibold">Notes / Reason</label>
+                        <textarea asp-for="Form!.Notes" id="Notes" class="form-control" rows="3" placeholder="Reason for purchase return..."></textarea>
+                        <span asp-validation-for="Form!.Notes" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    
+                    <div class="summary-calc-card text-end ms-auto shadow-sm">
                         <div class="d-flex justify-content-between mb-2">
-                            <span>Sub Total:</span>
-                            <span id="lblSubTotal" class="font-weight-semibold">₹0.00</span>
+                            <span class="text-muted">Sub Total:</span>
+                            <span id="lblSubTotal" class="fw-bold text-dark">₹0.00</span>
                         </div>
                         <div class="d-flex justify-content-between mb-2" id="divTotalGST">
-                            <span>Total GST:</span>
-                            <span id="lblTotalGST" class="font-weight-semibold">₹0.00</span>
+                            <span class="text-muted">Total GST:</span>
+                            <span id="lblTotalGST" class="fw-bold text-dark">₹0.00</span>
                         </div>
-                        <div class="d-flex justify-content-between border-top pt-2">
-                            <span class="font-weight-bold">Grand Total:</span>
-                            <span id="lblGrandTotal" class="font-weight-bold text-primary fs-5">₹0.00</span>
+                        <div class="d-flex justify-content-between border-top pt-2 mt-2">
+                            <span class="fw-bold text-dark">Grand Total:</span>
+                            <span id="lblGrandTotal" class="fw-bold text-primary fs-5">₹0.00</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label font-weight-semibold">Remarks</label>
-                    <textarea id="Remarks" class="form-control" rows="2"></textarea>
-                </div>
-
-                <div class="text-end">
-                    <button type="button" class="btn btn-secondary me-2" onclick="hideForm()">Cancel</button>
-                    <button type="button" class="btn btn-primary px-4" onclick="saveReturn()">Save Return</button>
+                <!-- Sticky Bottom Actions Bar -->
+                <div class="d-flex justify-content-end gap-2 border-top pt-3 sticky-bottom bg-white">
+                    <button type="button" class="btn btn-secondary px-3" onclick="hideForm()">Cancel</button>
+                    <button type="button" class="btn btn-primary px-4 shadow-sm" onclick="saveReturn()"><i class="fa-solid fa-floppy-disk me-1.5"></i> Save Purchase Return</button>
                 </div>
             </form>
         </div>
@@ -160,6 +193,7 @@
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         var productsList = @Json.Serialize(Model.ProductLookups);
         if (productsList) {
@@ -181,11 +215,13 @@
             $('#listView').hide();
             $('#formView').show();
             $('#returnForm')[0].reset();
-            $('#ReturnNumber').val("PR-" + Date.now().toString().slice(-6));
+            $('#ReturnNumber').val(window.generateDocumentNumber("PR"));
             $('#itemsTable tbody').empty();
             $('#SupplierId').val('').trigger('change');
+            $('#PurchaseInvoiceId').val('').trigger('change');
             $('#WithGST').prop('checked', false);
             $('.gst-column').hide();
+            $('#divTotalGST').hide();
             addRow();
         }
 
@@ -194,48 +230,121 @@
             $('#listView').show();
         }
 
-        function addRow() {
-            var catOptionsHtml = '<option value="">All Categories</option>';
-            var categoriesList = @Json.Serialize(Model.Categories.Select(c => new { id = c.Id, categoryName = c.CategoryName }));
-            if (categoriesList) {
-                categoriesList = categoriesList.map(function(c) {
-                    return {
-                        id: window.getVal(c, 'id'),
-                        categoryName: window.getVal(c, 'categoryName')
-                    };
-                });
-            }
-            categoriesList.forEach(function(c) {
-                catOptionsHtml += `<option value="${c.id}">${c.categoryName}</option>`;
-            });
+        function onSupplierSelect(select) {
+            var supplierId = $(select).val();
+            var $invSelect = $('#PurchaseInvoiceId');
+            $invSelect.empty().append('<option value="">Select Invoice (Optional)</option>');
+            if (!supplierId) return;
 
+            $.get('/Purchase/GetInvoicesBySupplier/' + supplierId, function(invoices) {
+                if (invoices && invoices.length > 0) {
+                    invoices.forEach(function(inv) {
+                        $invSelect.append(`<option value="${inv.id}">${inv.invoiceNumber} (${inv.invoiceDate}) - Total: ₹${inv.grandTotal.toFixed(2)} [Bal: ₹${inv.balanceAmount.toFixed(2)}]</option>`);
+                    });
+                }
+                $invSelect.trigger('change.select2');
+            });
+        }
+
+        function onInvoiceSelect(select) {
+            var invoiceId = $(select).val();
+            if (!invoiceId) return;
+
+            $.get('/Purchase/GetInvoiceItemsForReturn/' + invoiceId, function(items) {
+                $('#itemsTable tbody').empty();
+                if (!items || items.length === 0) {
+                    ErpApp.notify('No returnable items found for this invoice (all items may have already been returned).', 'info');
+                    return;
+                }
+
+                var hasGst = false;
+                items.forEach(function(item) {
+                    if (item.taxPercentage > 0) hasGst = true;
+                    addInvoiceItemRow(item);
+                });
+
+                if (hasGst) {
+                    $('#WithGST').prop('checked', true);
+                    $('.gst-column').show();
+                    $('#divTotalGST').show();
+                }
+                calculateTotals();
+            });
+        }
+
+        function addInvoiceItemRow(item) {
+            var maxQty = item.availableQuantity;
+            var initialQty = maxQty > 0 ? maxQty : 0;
+            var rowHtml = `
+                <tr class="grid-item-row" data-invoice-item="true">
+                    <td>
+                        <input type="hidden" class="prod-id-input" value="${item.productId}" />
+                        <span class="fw-semibold text-dark">${item.productName}</span>
+                        <span class="text-muted small d-block">${item.productCode || ''}</span>
+                    </td>
+                    <td class="text-center text-muted fw-semibold">
+                        ${item.invoicedQuantity}
+                    </td>
+                    <td class="text-center fw-bold ${maxQty > 0 ? 'text-success' : 'text-danger'}">
+                        ${maxQty}
+                    </td>
+                    <td>
+                        <input type="number" class="form-control qty-input text-end" value="${initialQty}" min="0.01" max="${maxQty}" data-available="${maxQty}" step="any" oninput="calculateRow(this)" required ${maxQty <= 0 ? 'disabled' : ''} />
+                    </td>
+                    <td>
+                        <input type="number" class="form-control rate-input text-end" value="${item.unitPrice.toFixed(2)}" step="0.01" oninput="calculateRow(this)" required />
+                    </td>
+                    <td class="gst-column">
+                        <input type="number" class="form-control gst-input text-end" value="${item.taxPercentage}" oninput="calculateRow(this)" required />
+                    </td>
+                    <td>
+                        <input type="text" class="form-control total-input text-end fw-semibold" value="0.00" readonly />
+                    </td>
+                    <td class="text-center">
+                        <button type="button" class="btn btn-delete-row" onclick="removeRow(this)" title="Remove Item"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>
+            `;
+            var $row = $(rowHtml);
+            $('#itemsTable tbody').append($row);
+            if ($('#WithGST').is(':checked')) {
+                $row.find('.gst-column').show();
+            } else {
+                $row.find('.gst-column').hide();
+            }
+            calculateRow($row.find('.qty-input')[0]);
+        }
+
+        function addRow(existingItem) {
             var optionsHtml = '<option value="">Select Product</option>';
             productsList.forEach(function(p) {
-                var optionText = `${p.productName} (${p.productCode}) | Stock: ${p.currentStock || 0} | Cost: ₹${(p.purchasePrice || 0).toFixed(2)} | GST: ${p.gstPercentage || 0}%`;
+                var optionText = `${p.productName} (${p.productCode}) | Stock: ${p.currentStock || 0} | Cost: ₹${(p.purchasePrice || 0).toFixed(2)}`;
                 optionsHtml += `<option value="${p.id}">${optionText}</option>`;
             });
 
             var rowHtml = `
                 <tr class="grid-item-row">
                     <td>
-                        <select class="form-select select2-row" onchange="onProductSelect(this)" required>
+                        <select class="form-select select2-row prod-select" onchange="onProductSelect(this)" required>
                             ${optionsHtml}
                         </select>
                     </td>
+                    <td class="text-center text-muted">-</td>
+                    <td class="text-center text-muted">-</td>
                     <td>
-                        <input type="number" class="form-control qty-input" value="1" min="1" oninput="calculateRow(this)" required />
+                        <input type="number" class="form-control qty-input text-end" value="1" min="0.01" step="any" oninput="calculateRow(this)" required />
                     </td>
                     <td>
-                        <input type="number" class="form-control rate-input" value="0.00" step="0.01" oninput="calculateRow(this)" required />
+                        <input type="number" class="form-control rate-input text-end" value="0.00" step="0.01" oninput="calculateRow(this)" required />
                     </td>
                     <td class="gst-column">
-                        <input type="number" class="form-control gst-input" value="18" oninput="calculateRow(this)" required />
+                        <input type="number" class="form-control gst-input text-end" value="18" oninput="calculateRow(this)" required />
                     </td>
                     <td>
-                        <input type="text" class="form-control total-input" value="0.00" readonly />
+                        <input type="text" class="form-control total-input text-end fw-semibold" value="0.00" readonly />
                     </td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)"><i class="fa-solid fa-trash"></i></button>
+                        <button type="button" class="btn btn-delete-row" onclick="removeRow(this)" title="Delete Row"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
             `;
@@ -255,8 +364,14 @@
                 $row.find('.qty-input').val(existingItem.quantity);
                 $row.find('.rate-input').val(existingItem.rate);
                 $row.find('.gst-input').val(existingItem.taxPercentage);
-                $row.find('.total-input').val((existingItem.quantity * existingItem.rate).toFixed(2));
+                calculateRow($row.find('.qty-input')[0]);
             }
+        }
+        window.addRow = addRow;
+
+        function removeRow(btn) {
+            $(btn).closest('tr').remove();
+            calculateTotals();
         }
 
         function onProductSelect(select) {
@@ -274,7 +389,16 @@
             var $row = $(elem).closest('tr');
             var qty = parseFloat($row.find('.qty-input').val()) || 0;
             var rate = parseFloat($row.find('.rate-input').val()) || 0;
-            $row.find('.total-input').val((qty * rate).toFixed(2));
+            var available = parseFloat($row.find('.qty-input').data('available'));
+
+            if (!isNaN(available) && available >= 0 && qty > available) {
+                $row.find('.qty-input').addClass('is-invalid');
+            } else {
+                $row.find('.qty-input').removeClass('is-invalid');
+            }
+
+            var lineTotal = qty * rate;
+            $row.find('.total-input').val(lineTotal.toFixed(2));
             calculateTotals();
         }
 
@@ -282,8 +406,10 @@
             var isChecked = $(elem).is(':checked');
             if (isChecked) {
                 $('.gst-column').show();
+                $('#divTotalGST').show();
             } else {
                 $('.gst-column').hide();
+                $('#divTotalGST').hide();
                 $('.gst-input').val(0);
             }
             calculateTotals();
@@ -322,16 +448,37 @@
         function saveReturn() {
             var items = [];
             var isValid = true;
+            var validationMsg = '';
+
             $('#itemsTable tbody tr').each(function() {
-                var prodId = $(this).find('.select2-row').val();
-                var qty = parseFloat($(this).find('.qty-input').val()) || 0;
-                var rate = parseFloat($(this).find('.rate-input').val()) || 0;
-                if (!prodId || qty <= 0 || rate <= 0) {
+                var $tr = $(this);
+                var prodId = $tr.find('.prod-id-input').length ? $tr.find('.prod-id-input').val() : $tr.find('.prod-select').val();
+                var qty = parseFloat($tr.find('.qty-input').val()) || 0;
+                var rate = parseFloat($tr.find('.rate-input').val()) || 0;
+                var available = parseFloat($tr.find('.qty-input').data('available'));
+
+                if (!prodId) {
                     isValid = false;
+                    validationMsg = 'Please select a product for all line items.';
                     return false;
                 }
-                var product = productsList.find(p => p.id == prodId);
-                var gst = $('#WithGST').is(':checked') ? (parseFloat($(this).find('.gst-input').val()) || 0) : 0;
+                if (qty <= 0) {
+                    isValid = false;
+                    validationMsg = 'Return quantity must be greater than zero.';
+                    return false;
+                }
+                if (!isNaN(available) && available >= 0 && qty > available) {
+                    isValid = false;
+                    validationMsg = `Return quantity (${qty}) cannot exceed remaining available quantity (${available}).`;
+                    return false;
+                }
+                if (rate <= 0) {
+                    isValid = false;
+                    validationMsg = 'Rate must be greater than zero.';
+                    return false;
+                }
+
+                var gst = $('#WithGST').is(':checked') ? (parseFloat($tr.find('.gst-input').val()) || 0) : 0;
                 items.push({
                     productId: parseInt(prodId),
                     quantity: qty,
@@ -349,8 +496,13 @@
                 return;
             }
 
-            if (!isValid || items.length === 0) {
-                ErpApp.notify('Please fill all required fields and add at least one valid line item.', 'warning', 'Validation Error');
+            if (!isValid) {
+                ErpApp.notify(validationMsg, 'warning', 'Validation Error');
+                return;
+            }
+
+            if (items.length === 0) {
+                ErpApp.notify('Please add at least one valid line item.', 'warning', 'Validation Error');
                 return;
             }
 
@@ -359,10 +511,11 @@
                 returnNumber: $('#ReturnNumber').val(),
                 returnDate: $('#ReturnDate').val(),
                 supplierId: parseInt(supplierId),
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
-                remarks: $('#Remarks').val(),
+                purchaseInvoiceId: parseInt($('#PurchaseInvoiceId').val()) || null,
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
+                notes: $('#Notes').val(),
                 items: items,
                 withGST: $('#WithGST').is(':checked')
             };

@@ -55,15 +55,16 @@ public class InventoryController : Controller
     public async Task<IActionResult> StockOpening()
     {
         var list = await _inventoryService.GetProductsForOpeningStockAsync();
+        ViewBag.Warehouses = await _masterService.GetWarehousesAsync();
         return View(list);
     }
 
     [HttpPost("SaveStockOpening")]
-    public async Task<IActionResult> SaveStockOpening(int productId, decimal quantity)
+    public async Task<IActionResult> SaveStockOpening(int productId, decimal quantity, int? warehouseId)
     {
         try
         {
-            await _inventoryService.UpdateOpeningStockAsync(productId, quantity);
+            await _inventoryService.UpdateOpeningStockAsync(productId, quantity, warehouseId);
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
                 return Json(ApiResponse.Ok("Opening Stock updated successfully."));
             TempData["Success"] = "Opening Stock updated successfully.";
@@ -105,6 +106,14 @@ public class InventoryController : Controller
         }
     }
 
+    [HttpGet("GetStockTransfer/{id}")]
+    public async Task<IActionResult> GetStockTransfer(int id)
+    {
+        var item = await _inventoryService.GetStockTransferByIdAsync(id);
+        if (item == null) return NotFound(ApiResponse.Fail("Stock Transfer not found."));
+        return Json(item);
+    }
+
     [HttpPost("DeleteStockTransfer")]
     public async Task<IActionResult> DeleteStockTransfer(int id)
     {
@@ -139,6 +148,14 @@ public class InventoryController : Controller
         }
     }
 
+    [HttpGet("GetStockAdjustment/{id}")]
+    public async Task<IActionResult> GetStockAdjustment(int id)
+    {
+        var item = await _inventoryService.GetStockAdjustmentByIdAsync(id);
+        if (item == null) return NotFound(ApiResponse.Fail("Stock Adjustment not found."));
+        return Json(item);
+    }
+
     [HttpPost("DeleteStockAdjustment")]
     public async Task<IActionResult> DeleteStockAdjustment(int id)
     {
@@ -171,6 +188,14 @@ public class InventoryController : Controller
         {
             return Json(ApiResponse.Fail(ex.Message));
         }
+    }
+
+    [HttpGet("GetPhysicalVerification/{id}")]
+    public async Task<IActionResult> GetPhysicalVerification(int id)
+    {
+        var item = await _inventoryService.GetPhysicalStockVerificationByIdAsync(id);
+        if (item == null) return NotFound(ApiResponse.Fail("Physical Stock Verification not found."));
+        return Json(item);
     }
 
     [HttpPost("DeletePhysicalVerification")]

@@ -82,9 +82,6 @@ namespace ERP.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
-                    b.Property<string>("ClearTextPassword")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<int?>("CompanyId")
                         .HasColumnType("int");
 
@@ -306,7 +303,8 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("OpeningBalance")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -321,6 +319,131 @@ namespace ERP.Migrations
                     b.HasIndex("LedgerId");
 
                     b.ToTable("Banks");
+                });
+
+            modelBuilder.Entity("ERP.Models.Branch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("BranchCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("BranchName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Pincode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("State")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("WarehouseId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("CompanyId", "BranchCode")
+                        .IsUnique();
+
+                    b.ToTable("Branches");
+                });
+
+            modelBuilder.Entity("ERP.Models.BranchSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SettingKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SettingValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId", "SettingKey")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "BranchId");
+
+                    b.ToTable("BranchSettings");
                 });
 
             modelBuilder.Entity("ERP.Models.Brand", b =>
@@ -560,6 +683,70 @@ namespace ERP.Migrations
                     b.ToTable("Companies");
                 });
 
+            modelBuilder.Entity("ERP.Models.CompanySetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("DefaultValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsAdvanced")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SettingKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SettingValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Category");
+
+                    b.HasIndex("CompanyId", "SettingKey")
+                        .IsUnique();
+
+                    b.ToTable("CompanySettings");
+                });
+
             modelBuilder.Entity("ERP.Models.Customer", b =>
                 {
                     b.Property<int>("Id")
@@ -606,7 +793,8 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("CreditLimit")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("CustomerCode")
                         .IsRequired()
@@ -634,7 +822,8 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("OpeningBalance")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("PANNumber")
                         .HasMaxLength(15)
@@ -698,6 +887,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -716,9 +906,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -752,6 +944,7 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("DeliveryChallanId")
@@ -766,18 +959,22 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -791,6 +988,98 @@ namespace ERP.Migrations
                     b.HasIndex("ProductId");
 
                     b.ToTable("DeliveryChallanItems");
+                });
+
+            modelBuilder.Entity("ERP.Models.Department", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DepartmentCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DepartmentName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("Departments");
+                });
+
+            modelBuilder.Entity("ERP.Models.Designation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("DesignationCode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("DesignationName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId");
+
+                    b.ToTable("Designations");
                 });
 
             modelBuilder.Entity("ERP.Models.Employee", b =>
@@ -829,9 +1118,15 @@ namespace ERP.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Designation")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("DesignationId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Email")
                         .HasMaxLength(100)
@@ -870,7 +1165,8 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(15)");
 
                     b.Property<decimal?>("Salary")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -881,6 +1177,10 @@ namespace ERP.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CompanyId");
+
+                    b.HasIndex("DepartmentId");
+
+                    b.HasIndex("DesignationId");
 
                     b.ToTable("Employees");
                 });
@@ -977,6 +1277,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -995,12 +1296,14 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SupplierId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -1013,6 +1316,9 @@ namespace ERP.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<int?>("WarehouseId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("WithGST")
                         .HasColumnType("bit");
 
@@ -1021,6 +1327,8 @@ namespace ERP.Migrations
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("SupplierId");
+
+                    b.HasIndex("WarehouseId");
 
                     b.ToTable("GoodsReceiptNotes");
                 });
@@ -1034,6 +1342,7 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("GoodsReceiptNoteId")
@@ -1048,18 +1357,22 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -1086,6 +1399,9 @@ namespace ERP.Migrations
                     b.Property<string>("AssignedTo")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("AssignedToEmployeeId")
+                        .HasColumnType("int");
 
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
@@ -1140,6 +1456,8 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedToEmployeeId");
 
                     b.HasIndex("CompanyId");
 
@@ -1208,7 +1526,8 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<decimal>("OpeningBalance")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -1378,6 +1697,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("ExpectedRevenue")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -1524,9 +1844,11 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("BookStock")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("PhysicalStock")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<int>("PhysicalStockVerificationId")
@@ -1540,6 +1862,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Variance")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.HasKey("Id");
@@ -1579,21 +1902,24 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("CurrentStock")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
                     b.Property<decimal>("Discount")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("DocumentPath")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("GSTPercentage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("HSNCode")
                         .HasMaxLength(20)
@@ -1606,6 +1932,9 @@ namespace ERP.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsBarcodeEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("IsBatchTracked")
                         .HasColumnType("bit");
 
@@ -1613,16 +1942,20 @@ namespace ERP.Migrations
                         .HasColumnType("bit");
 
                     b.Property<decimal>("MRP")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("MaximumStock")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("MinimumStock")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("OpeningStock")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("ProductCode")
                         .IsRequired()
@@ -1635,17 +1968,23 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("PurchasePrice")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("QRCode")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("ReorderLevel")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("SalesPrice")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
+
+                    b.Property<int?>("TaxId")
+                        .HasColumnType("int");
 
                     b.Property<int?>("UnitId")
                         .HasColumnType("int");
@@ -1665,6 +2004,8 @@ namespace ERP.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("TaxId");
+
                     b.HasIndex("UnitId");
 
                     b.HasIndex("WarehouseId");
@@ -1672,6 +2013,62 @@ namespace ERP.Migrations
                     b.HasIndex("CompanyId", "ProductCode");
 
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("ERP.Models.ProductBarcode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BarcodeType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("BarcodeValue")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("CompanyId", "BarcodeValue")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId", "ProductId");
+
+                    b.HasIndex("CompanyId", "BarcodeValue", "IsActive");
+
+                    b.ToTable("ProductBarcodes");
                 });
 
             modelBuilder.Entity("ERP.Models.PurchaseInvoice", b =>
@@ -1683,6 +2080,7 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("BalanceAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("CompanyId")
@@ -1695,6 +2093,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("DueDate")
@@ -1704,6 +2103,7 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime>("InvoiceDate")
@@ -1722,6 +2122,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(1000)");
 
                     b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("PaymentTerms")
@@ -1736,6 +2137,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<decimal>("RoundOff")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Status")
@@ -1744,12 +2146,14 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SupplierId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -1779,15 +2183,19 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("CGSTAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("Discount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("HSNCode")
@@ -1795,6 +2203,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("IGSTAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -1809,21 +2218,26 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("SGSTAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -1860,6 +2274,7 @@ namespace ERP.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("DocumentPath")
@@ -1867,6 +2282,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -1894,12 +2310,14 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SupplierId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -1929,9 +2347,11 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("Discount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -1946,21 +2366,26 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("ReceivedQuantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -1994,6 +2419,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -2024,12 +2450,14 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SupplierId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -2061,6 +2489,7 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -2075,18 +2504,22 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -2111,6 +2544,7 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("BalanceAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("CompanyId")
@@ -2126,12 +2560,14 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("DueDate")
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime>("InvoiceDate")
@@ -2153,6 +2589,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(1000)");
 
                     b.Property<decimal>("PaidAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("PaymentTerms")
@@ -2164,6 +2601,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<decimal>("RoundOff")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int?>("SalesOrderId")
@@ -2179,9 +2617,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -2211,15 +2651,19 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("CGSTAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("Discount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("HSNCode")
@@ -2227,6 +2671,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("IGSTAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -2238,12 +2683,15 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("SGSTAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SalesInvoiceId")
@@ -2253,9 +2701,11 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -2295,9 +2745,11 @@ namespace ERP.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -2336,9 +2788,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -2368,12 +2822,15 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("DeliveredQuantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Discount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -2385,9 +2842,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SalesOrderId")
@@ -2397,9 +2856,11 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -2436,9 +2897,11 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("DiscountAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -2470,9 +2933,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -2505,9 +2970,11 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("Discount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -2519,9 +2986,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SalesQuotationId")
@@ -2531,9 +3000,11 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -2570,6 +3041,7 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("GrandTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<bool>("IsActive")
@@ -2600,9 +3072,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("SubTotal")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -2634,6 +3108,7 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("Amount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("ProductId")
@@ -2645,9 +3120,11 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("SalesReturnId")
@@ -2657,9 +3134,11 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("TaxAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("TaxPercentage")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("UnitName")
@@ -2723,6 +3202,76 @@ namespace ERP.Migrations
                     b.HasIndex("CompanyId");
 
                     b.ToTable("ScreenPermissions");
+                });
+
+            modelBuilder.Entity("ERP.Models.SettingsAuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("BranchId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("ChangedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ChangedByUserName")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("CompanyId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("IPAddress")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("SettingKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category");
+
+                    b.HasIndex("SettingKey");
+
+                    b.HasIndex("CompanyId", "Timestamp");
+
+                    b.ToTable("SettingsAuditLogs");
                 });
 
             modelBuilder.Entity("ERP.Models.StockAdjustment", b =>
@@ -2796,9 +3345,11 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("Remarks")
@@ -2841,9 +3392,11 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<decimal>("Rate")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("ReferenceNumber")
@@ -2959,6 +3512,7 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("Remarks")
@@ -3023,7 +3577,8 @@ namespace ERP.Migrations
                         .HasColumnType("int");
 
                     b.Property<decimal>("CreditLimit")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("Email")
                         .HasMaxLength(100)
@@ -3041,7 +3596,8 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<decimal>("OpeningBalance")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("PANNumber")
                         .HasMaxLength(15)
@@ -3078,6 +3634,67 @@ namespace ERP.Migrations
                     b.ToTable("Suppliers");
                 });
 
+            modelBuilder.Entity("ERP.Models.SystemSetting", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DataType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("DefaultValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsAdvanced")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SettingKey")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("SettingValue")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category");
+
+                    b.HasIndex("SettingKey")
+                        .IsUnique();
+
+                    b.ToTable("SystemSettings");
+                });
+
             modelBuilder.Entity("ERP.Models.Tax", b =>
                 {
                     b.Property<int>("Id")
@@ -3087,7 +3704,8 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal?>("CGSTPercentage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<int>("CompanyId")
                         .HasColumnType("int");
@@ -3103,13 +3721,15 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(200)");
 
                     b.Property<decimal?>("IGSTPercentage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
                     b.Property<decimal?>("SGSTPercentage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("TaxName")
                         .IsRequired()
@@ -3117,7 +3737,8 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<decimal>("TaxPercentage")
-                        .HasColumnType("decimal(18,2)");
+                        .HasPrecision(18, 4)
+                        .HasColumnType("decimal(18,4)");
 
                     b.Property<string>("TaxType")
                         .IsRequired()
@@ -3275,6 +3896,7 @@ namespace ERP.Migrations
                         .HasColumnType("nvarchar(50)");
 
                     b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -3312,9 +3934,11 @@ namespace ERP.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
                     b.Property<decimal>("CreditAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("DebitAmount")
+                        .HasPrecision(18, 4)
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<int>("LedgerId")
@@ -3595,6 +4219,43 @@ namespace ERP.Migrations
                     b.Navigation("Ledger");
                 });
 
+            modelBuilder.Entity("ERP.Models.Branch", b =>
+                {
+                    b.HasOne("ERP.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ERP.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("ERP.Models.BranchSetting", b =>
+                {
+                    b.HasOne("ERP.Models.Branch", "Branch")
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ERP.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Branch");
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("ERP.Models.Brand", b =>
                 {
                     b.HasOne("ERP.Models.Company", "Company")
@@ -3622,6 +4283,17 @@ namespace ERP.Migrations
                     b.Navigation("Company");
 
                     b.Navigation("ParentCategory");
+                });
+
+            modelBuilder.Entity("ERP.Models.CompanySetting", b =>
+                {
+                    b.HasOne("ERP.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
                 });
 
             modelBuilder.Entity("ERP.Models.Customer", b =>
@@ -3673,7 +4345,7 @@ namespace ERP.Migrations
                     b.Navigation("Product");
                 });
 
-            modelBuilder.Entity("ERP.Models.Employee", b =>
+            modelBuilder.Entity("ERP.Models.Department", b =>
                 {
                     b.HasOne("ERP.Models.Company", "Company")
                         .WithMany()
@@ -3682,6 +4354,42 @@ namespace ERP.Migrations
                         .IsRequired();
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("ERP.Models.Designation", b =>
+                {
+                    b.HasOne("ERP.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("ERP.Models.Employee", b =>
+                {
+                    b.HasOne("ERP.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ERP.Models.Department", "DepartmentEntity")
+                        .WithMany("Employees")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ERP.Models.Designation", "DesignationEntity")
+                        .WithMany("Employees")
+                        .HasForeignKey("DesignationId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Company");
+
+                    b.Navigation("DepartmentEntity");
+
+                    b.Navigation("DesignationEntity");
                 });
 
             modelBuilder.Entity("ERP.Models.FollowUp", b =>
@@ -3717,9 +4425,16 @@ namespace ERP.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ERP.Models.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Company");
 
                     b.Navigation("Supplier");
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("ERP.Models.GoodsReceiptNoteItem", b =>
@@ -3743,11 +4458,18 @@ namespace ERP.Migrations
 
             modelBuilder.Entity("ERP.Models.Lead", b =>
                 {
+                    b.HasOne("ERP.Models.Employee", "AssignedToEmployee")
+                        .WithMany()
+                        .HasForeignKey("AssignedToEmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ERP.Models.Company", "Company")
                         .WithMany()
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AssignedToEmployee");
 
                     b.Navigation("Company");
                 });
@@ -3877,6 +4599,11 @@ namespace ERP.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ERP.Models.Tax", "Tax")
+                        .WithMany()
+                        .HasForeignKey("TaxId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ERP.Models.Unit", "Unit")
                         .WithMany()
                         .HasForeignKey("UnitId")
@@ -3893,9 +4620,30 @@ namespace ERP.Migrations
 
                     b.Navigation("Company");
 
+                    b.Navigation("Tax");
+
                     b.Navigation("Unit");
 
                     b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("ERP.Models.ProductBarcode", b =>
+                {
+                    b.HasOne("ERP.Models.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ERP.Models.Product", "Product")
+                        .WithMany("Barcodes")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("ERP.Models.PurchaseInvoice", b =>
@@ -4448,6 +5196,16 @@ namespace ERP.Migrations
                     b.Navigation("Items");
                 });
 
+            modelBuilder.Entity("ERP.Models.Department", b =>
+                {
+                    b.Navigation("Employees");
+                });
+
+            modelBuilder.Entity("ERP.Models.Designation", b =>
+                {
+                    b.Navigation("Employees");
+                });
+
             modelBuilder.Entity("ERP.Models.GoodsReceiptNote", b =>
                 {
                     b.Navigation("Items");
@@ -4468,6 +5226,11 @@ namespace ERP.Migrations
             modelBuilder.Entity("ERP.Models.PhysicalStockVerification", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("ERP.Models.Product", b =>
+                {
+                    b.Navigation("Barcodes");
                 });
 
             modelBuilder.Entity("ERP.Models.PurchaseInvoice", b =>

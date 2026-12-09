@@ -1,14 +1,16 @@
-@model IEnumerable<ERP.Models.Lead>
+@model LeadsPageViewModel
 @{
     ViewData["Title"] = "Leads";
 }
+
+@Html.AntiForgeryToken()
 
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h4 class="m-0 fw-bold text-primary"><i class="fa-solid fa-user-plus me-2"></i> CRM Leads</h4>
         <p class="text-muted small m-0 mt-1">Manage prospective clients, lead contacts, and qualification pipeline</p>
     </div>
-    <button class="btn btn-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#leadModal"><i class="fa-solid fa-plus me-1.5"></i> Add Lead</button>
+    <button class="btn btn-primary shadow-sm" onclick="openAddModal()"><i class="fa-solid fa-plus me-1.5"></i> Add Lead</button>
 </div>
 
 <div class="card shadow-sm border-0">
@@ -19,25 +21,43 @@
                     <tr>
                         <th>Lead Name</th>
                         <th>Company</th>
+                        <th>Assigned To</th>
                         <th>Email</th>
                         <th>Phone</th>
                         <th>Status</th>
-                        <th class="text-center">Actions</th>
+                        <th class="text-center no-print">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @if(Model != null)
+                    @if(Model?.Leads != null)
                     {
-                        foreach (var item in Model)
+                        foreach (var item in Model.Leads)
                         {
                             <tr id="row-@item.Id">
                                 <td class="fw-bold text-primary">@item.LeadName</td>
                                 <td class="fw-semibold text-dark">@item.CompanyName</td>
+                                <td>
+                                    @if (item.AssignedToEmployee != null)
+                                    {
+                                        <span class="badge bg-light text-dark border"><i class="fa-solid fa-user me-1 text-primary"></i>@item.AssignedToEmployee.EmployeeName</span>
+                                    }
+                                    else if (!string.IsNullOrEmpty(item.AssignedTo))
+                                    {
+                                        <span class="badge bg-light text-secondary border">@item.AssignedTo</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Unassigned</span>
+                                    }
+                                </td>
                                 <td>@item.Email</td>
                                 <td>@item.Phone</td>
                                 <td><span class="badge bg-info-subtle text-info border border-info-subtle fw-semibold">@item.Status</span></td>
-                                <td class="text-center">
-                                    <button class="btn btn-sm btn-outline-danger" onclick="deleteLead(@item.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                                <td class="text-center no-print text-nowrap">
+                                    <div class="btn-group">
+                                        <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { item.Id, item.LeadName, item.CompanyName, item.Email, item.Phone, item.Status, item.AssignedToEmployeeId, item.AssignedTo })" onclick="editLead(this)" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="deleteLead(@item.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
                                 </td>
                             </tr>
                         }
@@ -55,35 +75,58 @@
                 <h5 class="modal-title fw-bold"><i class="fa-solid fa-user-plus me-2"></i>Add / Edit Lead</h5>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form asp-action="SaveLead" method="post" id="leadForm">
+            <form asp-controller="CRM" asp-action="SaveLead" method="post" id="leadForm">
+                @Html.AntiForgeryToken()
                 <div class="modal-body p-4">
-                    <input type="hidden" name="Id" id="Id" value="0" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+                    <input type="hidden" asp-for="Form.Id" id="Id" value="0" />
                     <div class="mb-3">
-                        <label class="form-label fw-semibold text-dark">Lead Name <span class="text-danger">*</span></label>
-                        <input type="text" name="LeadName" id="LeadName" class="form-control" required placeholder="e.g. John Doe" />
+                        <label asp-for="Form.LeadName" class="form-label fw-semibold text-dark">Lead Name <span class="text-danger">*</span></label>
+                        <input asp-for="Form.LeadName" id="LeadName" class="form-control" required placeholder="e.g. John Doe" />
+                        <span asp-validation-for="Form.LeadName" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label fw-semibold text-dark">Company Name</label>
-                        <input type="text" name="CompanyName" id="CompanyName" class="form-control" placeholder="e.g. Acme Corp" />
+                        <label asp-for="Form.CompanyName" class="form-label fw-semibold text-dark">Company Name</label>
+                        <input asp-for="Form.CompanyName" id="CompanyName" class="form-control" placeholder="e.g. Acme Corp" />
+                        <span asp-validation-for="Form.CompanyName" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold text-dark">Email</label>
-                            <input type="email" name="Email" id="Email" class="form-control" placeholder="john@example.com" />
+                            <label asp-for="Form.Email" class="form-label fw-semibold text-dark">Email</label>
+                            <input asp-for="Form.Email" type="email" id="Email" class="form-control" placeholder="john@example.com" />
+                            <span asp-validation-for="Form.Email" class="text-danger small mt-1 d-block"></span>
                         </div>
                         <div class="col-12 col-md-6">
-                            <label class="form-label fw-semibold text-dark">Phone</label>
-                            <input type="text" name="Phone" id="Phone" class="form-control" placeholder="+91 9876543210" />
+                            <label asp-for="Form.Phone" class="form-label fw-semibold text-dark">Phone</label>
+                            <input asp-for="Form.Phone" type="text" id="Phone" class="form-control" placeholder="+91 9876543210" />
+                            <span asp-validation-for="Form.Phone" class="text-danger small mt-1 d-block"></span>
                         </div>
                     </div>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold text-dark">Lead Status</label>
-                        <select name="Status" id="Status" class="form-select">
-                            <option value="New">New</option>
-                            <option value="Contacted">Contacted</option>
-                            <option value="Qualified">Qualified</option>
-                            <option value="Lost">Lost</option>
-                        </select>
+                    <div class="row g-3 mb-3">
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Form.Status" class="form-label fw-semibold text-dark">Lead Status</label>
+                            <select asp-for="Form.Status" id="Status" class="form-select">
+                                <option value="New">New</option>
+                                <option value="Contacted">Contacted</option>
+                                <option value="Qualified">Qualified</option>
+                                <option value="Lost">Lost</option>
+                            </select>
+                            <span asp-validation-for="Form.Status" class="text-danger small mt-1 d-block"></span>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Form.AssignedToEmployeeId" class="form-label fw-semibold text-dark">Assigned Employee</label>
+                            <select asp-for="Form.AssignedToEmployeeId" id="AssignedToEmployeeId" class="form-select select2">
+                                <option value="">-- Unassigned --</option>
+                                @if (Model?.Employees != null)
+                                {
+                                    foreach (var emp in Model.Employees)
+                                    {
+                                        <option value="@emp.Id">@emp.EmployeeName (@emp.EmployeeCode)</option>
+                                    }
+                                }
+                            </select>
+                            <span asp-validation-for="Form.AssignedToEmployeeId" class="text-danger small mt-1 d-block"></span>
+                        </div>
                     </div>
                 </div>
                 <div class="modal-footer bg-light">
@@ -96,6 +139,7 @@
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         var leadModal;
         $(function () {
@@ -109,6 +153,30 @@
                 });
             });
         });
+
+        function openAddModal() {
+            ErpApp.clearFieldErrors('#leadForm');
+            document.getElementById('leadForm').reset();
+            document.getElementById('Id').value = "0";
+            $('#AssignedToEmployeeId').val('').trigger('change');
+            $('#Status').val('New');
+            leadModal.show();
+        }
+
+        function editLead(btn) {
+            ErpApp.clearFieldErrors('#leadForm');
+            var item = $(btn).data('item');
+            document.getElementById('leadForm').reset();
+            document.getElementById('Id').value = window.getVal(item, 'id');
+            document.getElementById('LeadName').value = window.getVal(item, 'leadName') || '';
+            document.getElementById('CompanyName').value = window.getVal(item, 'companyName') || '';
+            document.getElementById('Email').value = window.getVal(item, 'email') || '';
+            document.getElementById('Phone').value = window.getVal(item, 'phone') || '';
+            document.getElementById('Status').value = window.getVal(item, 'status') || 'New';
+            var empId = window.getVal(item, 'assignedToEmployeeId') || '';
+            $('#AssignedToEmployeeId').val(empId).trigger('change');
+            leadModal.show();
+        }
 
         function deleteLead(id) {
             ErpApp.confirmDelete({

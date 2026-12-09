@@ -21,19 +21,22 @@ public class CompanyProvisioningService : ICompanyProvisioningService
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly IMasterService _masterService;
     private readonly ICompanySampleDataService _sampleDataService;
+    private readonly ISettingsService _settingsService;
 
     public CompanyProvisioningService(
         AppDbContext context,
         UserManager<AppUser> userManager,
         RoleManager<IdentityRole> roleManager,
         IMasterService masterService,
-        ICompanySampleDataService sampleDataService)
+        ICompanySampleDataService sampleDataService,
+        ISettingsService settingsService)
     {
         _context = context;
         _userManager = userManager;
         _roleManager = roleManager;
         _masterService = masterService;
         _sampleDataService = sampleDataService;
+        _settingsService = settingsService;
     }
 
     public string GenerateAdminUsername(string companyCode)
@@ -263,7 +266,6 @@ public class CompanyProvisioningService : ICompanyProvisioningService
                 FullName = model.AdminFullName.Trim(),
                 Mobile = model.AdminMobile?.Trim(),
                 EmailConfirmed = true,
-                ClearTextPassword = model.AdminPassword,
                 IsActive = company.IsActive,
                 CompanyId = companyId,
                 CreatedAt = DateTime.Now
@@ -292,7 +294,6 @@ public class CompanyProvisioningService : ICompanyProvisioningService
                     FullName = string.IsNullOrWhiteSpace(model.UserFullName) ? $"{normalizedCode} User 01" : model.UserFullName.Trim(),
                     Mobile = model.UserMobile?.Trim(),
                     EmailConfirmed = true,
-                    ClearTextPassword = model.UserPassword,
                     IsActive = company.IsActive,
                     CompanyId = companyId,
                     CreatedAt = DateTime.Now
@@ -340,7 +341,10 @@ public class CompanyProvisioningService : ICompanyProvisioningService
                 result.SampleDataSummary = sampleInitResult.GetSummary();
             }
 
-            // E. Commit Transaction
+            // E. Initialize Master Settings Defaults
+            await _settingsService.EnsureDefaultSettingsForCompanyAsync(companyId);
+
+            // F. Commit Transaction
             await transaction.CommitAsync();
 
             result.Success = true;

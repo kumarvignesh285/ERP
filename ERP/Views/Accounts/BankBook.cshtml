@@ -3,51 +3,140 @@
     ViewData["Title"] = "Bank Book";
 }
 
-<div class="card">
-    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-        <h5 class="m-0"><i class="fa-solid fa-building-columns me-2"></i> Bank Book</h5>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h4 class="m-0 fw-bold text-primary"><i class="fa-solid fa-building-columns me-2"></i> Bank Book</h4>
+        <p class="text-muted small m-0 mt-1">Bank receipts, payments, counter-entry ledger tracking, bank filtering, and running balance</p>
     </div>
+</div>
+
+<!-- Financial Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm bg-light h-100">
+            <div class="card-body p-3">
+                <span class="text-muted small fw-semibold text-uppercase">Opening Balance</span>
+                <h4 class="m-0 fw-bold text-dark mt-1">₹@(Model?.OpeningBalance.ToString("N2") ?? "0.00")</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm bg-success bg-opacity-10 h-100">
+            <div class="card-body p-3">
+                <span class="text-success small fw-semibold text-uppercase">Total Deposits (Dr)</span>
+                <h4 class="m-0 fw-bold text-success mt-1">₹@(Model?.TotalDebit.ToString("N2") ?? "0.00")</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm bg-danger bg-opacity-10 h-100">
+            <div class="card-body p-3">
+                <span class="text-danger small fw-semibold text-uppercase">Total Withdrawals (Cr)</span>
+                <h4 class="m-0 fw-bold text-danger mt-1">₹@(Model?.TotalCredit.ToString("N2") ?? "0.00")</h4>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-md-3">
+        <div class="card border-0 shadow-sm bg-primary bg-opacity-10 h-100">
+            <div class="card-body p-3">
+                <span class="text-primary small fw-semibold text-uppercase">Closing Balance</span>
+                <h4 class="m-0 fw-bold text-primary mt-1">₹@(Model?.ClosingBalance.ToString("N2") ?? "0.00")</h4>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
     <div class="card-body">
-        <form method="get" class="row g-3 mb-4">
+        <form asp-controller="Accounts" asp-action="BankBook" method="get" class="row g-3 mb-4">
             <div class="col-auto">
-                <label class="visually-hidden">Start Date</label>
-                <input type="date" class="form-control" name="startDate" value="@Model.StartDate" />
+                <label class="form-label small fw-semibold mb-1">Bank Account</label>
+                <select name="bankLedgerId" class="form-select">
+                    <option value="">All Bank Accounts</option>
+                    @if (Model?.BankLedgers != null)
+                    {
+                        @foreach (var b in Model.BankLedgers)
+                        {
+                            <option value="@b.Id" selected="@(Model.SelectedBankId == b.Id)">@b.LedgerName (@b.LedgerCode)</option>
+                        }
+                    }
+                </select>
             </div>
             <div class="col-auto">
-                <label class="visually-hidden">End Date</label>
-                <input type="date" class="form-control" name="endDate" value="@Model.EndDate" />
+                <label class="form-label small fw-semibold mb-1">Start Date</label>
+                <input type="date" class="form-control" name="startDate" value="@(Model?.StartDate ?? string.Empty)" />
             </div>
             <div class="col-auto">
+                <label class="form-label small fw-semibold mb-1">End Date</label>
+                <input type="date" class="form-control" name="endDate" value="@(Model?.EndDate ?? string.Empty)" />
+            </div>
+            <div class="col-auto d-flex align-items-end">
                 <button type="submit" class="btn btn-primary"><i class="fa-solid fa-filter me-1"></i> Filter</button>
             </div>
         </form>
 
         <div class="table-responsive">
             <table class="table table-hover datatable align-middle">
-                <thead>
+                <thead class="table-light fs-8 text-uppercase fw-bold text-muted">
                     <tr>
                         <th>Date</th>
                         <th>Voucher No</th>
-                        <th>Particulars</th>
+                        <th>Type</th>
+                        <th>Particulars (Counter Account)</th>
+                        <th>Narration</th>
                         <th class="text-end">Debit (In)</th>
                         <th class="text-end">Credit (Out)</th>
+                        <th class="text-end pe-3">Running Balance</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model != null)
+                    @if (Model != null && Model.Entries.Any())
+                    {
+                        @foreach (var entry in Model.Entries)
+                        {
+                            <tr>
+                                <td>@entry.Date.ToString("dd-MM-yyyy")</td>
+                                <td class="fw-bold text-primary">@entry.VoucherNumber</td>
+                                <td><span class="badge bg-secondary-subtle text-secondary border">@entry.VoucherType</span></td>
+                                <td class="fw-bold text-dark">@entry.CounterLedgerName</td>
+                                <td class="text-muted small">@entry.Narration</td>
+                                <td class="text-end fw-semibold text-success">@(entry.Debit > 0 ? "₹" + entry.Debit.ToString("N2") : "-")</td>
+                                <td class="text-end fw-semibold text-danger">@(entry.Credit > 0 ? "₹" + entry.Credit.ToString("N2") : "-")</td>
+                                <td class="text-end pe-3 fw-bold @(entry.RunningBalance >= 0 ? "text-dark" : "text-danger")">₹@entry.RunningBalance.ToString("N2")</td>
+                            </tr>
+                        }
+                    }
+                    else if (Model != null && Model.Items.Any())
                     {
                         @foreach (var item in Model.Items)
                         {
                             <tr>
                                 <td>@item.Voucher?.VoucherDate.ToString("dd-MM-yyyy")</td>
-                                <td>@item.Voucher?.VoucherNumber</td>
-                                <td>@item.Particulars</td>
-                                <td class="text-end font-weight-semibold text-success">@(item.DebitAmount > 0 ? "₹" + item.DebitAmount.ToString("N2") : "-")</td>
-                                <td class="text-end font-weight-semibold text-danger">@(item.CreditAmount > 0 ? "₹" + item.CreditAmount.ToString("N2") : "-")</td>
+                                <td class="fw-bold text-primary">@item.Voucher?.VoucherNumber</td>
+                                <td><span class="badge bg-secondary-subtle text-secondary border">@item.Voucher?.VoucherType</span></td>
+                                <td class="fw-bold text-dark">@item.Particulars</td>
+                                <td class="text-muted small">@item.Voucher?.Narration</td>
+                                <td class="text-end fw-semibold text-success">@(item.DebitAmount > 0 ? "₹" + item.DebitAmount.ToString("N2") : "-")</td>
+                                <td class="text-end fw-semibold text-danger">@(item.CreditAmount > 0 ? "₹" + item.CreditAmount.ToString("N2") : "-")</td>
+                                <td class="text-end pe-3 text-muted">-</td>
                             </tr>
                         }
                     }
+                    else
+                    {
+                        <tr>
+                            <td colspan="8" class="text-center text-muted py-4">No bank transactions found for the selected period.</td>
+                        </tr>
+                    }
                 </tbody>
+                <tfoot class="table-light border-top">
+                    <tr class="fw-bold">
+                        <td colspan="5" class="text-end">Total Movements:</td>
+                        <td class="text-end text-success">₹@(Model?.TotalDebit.ToString("N2") ?? "0.00")</td>
+                        <td class="text-end text-danger">₹@(Model?.TotalCredit.ToString("N2") ?? "0.00")</td>
+                        <td class="text-end pe-3 text-primary">Closing: ₹@(Model?.ClosingBalance.ToString("N2") ?? "0.00")</td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
     </div>

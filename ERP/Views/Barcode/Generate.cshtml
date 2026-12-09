@@ -1,0 +1,194 @@
+@model BarcodeGenerateViewModel
+@{
+    ViewData["Title"] = "Generate Barcode";
+    int? preselectedId = ViewBag.SelectedProductId as int?;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="m-0 fw-bold text-primary"><i class="fa-solid fa-wand-magic-sparkles me-2"></i>Generate &amp; Assign Barcode</h4>
+        <p class="text-muted small m-0 mt-1">Generate unique internal Code 128 barcodes or register verified manufacturer EAN-13 / UPC-A barcodes</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Barcode/BulkGenerate" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-layer-group me-1"></i> Bulk Generate</a>
+        <a href="/Barcode/List" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-list me-1"></i> Barcode List</a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Select Product *</label>
+                    <select id="genProductId" class="form-select select2">
+                        <option value="">-- Choose Product --</option>
+                        @foreach (var p in Model.Products)
+                        {
+                            <option value="@p.ProductId"
+                                    data-code="@p.ProductCode"
+                                    data-price="@p.SalesPrice"
+                                    data-primary="@p.PrimaryBarcode"
+                                    selected="@(preselectedId == p.ProductId)">
+                                @p.ProductName (@p.ProductCode) @(string.IsNullOrEmpty(p.PrimaryBarcode) ? "- [No Barcode]" : $"- [{p.PrimaryBarcode}]")
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold">Barcode Type *</label>
+                        <select id="genBarcodeType" class="form-select">
+                            <option value="Code 128" selected>Code 128 (Internal Auto-Gen)</option>
+                            <option value="EAN-13">EAN-13 (Existing Manufacturer)</option>
+                            <option value="UPC-A">UPC-A (Existing Manufacturer)</option>
+                            <option value="Code 39">Code 39</option>
+                            <option value="QR Code">QR Code</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label fw-semibold">Custom Prefix (Internal Code 128)</label>
+                        <input type="text" id="genPrefix" class="form-control font-monospace" value="@Model.Settings.BarcodePrefix" placeholder="PRD" />
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Barcode Number *</label>
+                    <div class="input-group">
+                        <input type="text" id="genBarcodeValue" class="form-control font-monospace fw-bold" placeholder="Click Generate Internal Code 128 or enter manufacturer code..." />
+                        <button type="button" class="btn btn-primary" id="btnGenerateCode128">
+                            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Generate Code 128
+                        </button>
+                    </div>
+                    <div class="form-text">
+                        Note: Auto-generation strictly creates internal Code 128 barcodes. Manufacturer EAN-13/UPC-A codes are validated with Mod-10 check digit verification and never randomly fabricated.
+                    </div>
+                </div>
+
+                <div class="form-check form-switch mb-4">
+                    <input class="form-check-input" type="checkbox" id="genMakePrimary" checked />
+                    <label class="form-check-label fw-semibold" for="genMakePrimary">Set as Primary Product Barcode</label>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-success px-4" id="btnAssignBarcode">
+                        <i class="fa-solid fa-check me-1"></i> Save &amp; Assign to Product
+                    </button>
+                    <button type="button" class="btn btn-outline-dark" id="btnPrintGeneratedLabel" disabled>
+                        <i class="fa-solid fa-print me-1"></i> Print Label
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm rounded-4 h-100">
+            <div class="card-header bg-white py-3">
+                <h6 class="fw-bold m-0"><i class="fa-solid fa-eye text-info me-2"></i>Live Label Preview</h6>
+            </div>
+            <div class="card-body d-flex flex-column align-items-center justify-content-center p-4">
+                <div class="border rounded-3 p-4 bg-white text-center shadow-sm w-100" style="max-width: 340px;">
+                    <div id="previewProductTitle" class="fw-bold text-dark small mb-1">Select a Product</div>
+                    <div id="previewProductMeta" class="text-muted fs-8 mb-3 font-monospace">SKU: -</div>
+                    <div id="genSvgPreview" class="my-2 d-flex justify-content-center align-items-center" style="min-height: 70px;">
+                        <span class="text-muted small">Barcode SVG preview appears here</span>
+                    </div>
+                </div>
+                <div id="genValidationFeedback" class="mt-3 small"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const productSel = document.getElementById('genProductId');
+    const typeSel = document.getElementById('genBarcodeType');
+    const valInput = document.getElementById('genBarcodeValue');
+    const printBtn = document.getElementById('btnPrintGeneratedLabel');
+    let lastAssignedId = null;
+
+    function updateMeta() {
+        const opt = productSel.options[productSel.selectedIndex];
+        if (!opt || !opt.value) {
+            document.getElementById('previewProductTitle').textContent = 'Select a Product';
+            document.getElementById('previewProductMeta').textContent = 'SKU: -';
+            return;
+        }
+        document.getElementById('previewProductTitle').textContent = opt.text.split(' - ')[0];
+        document.getElementById('previewProductMeta').textContent = `SKU: ${opt.dataset.code || '-'} • Price: ${Number(opt.dataset.price || 0).toFixed(2)}`;
+    }
+
+    async function updatePreview() {
+        const val = valInput.value.trim();
+        await ErpBarcode.renderSvgInto('#genSvgPreview', val, typeSel.value, 56);
+    }
+
+    if (window.jQuery && jQuery.fn.select2) {
+        jQuery('#genProductId').on('change', updateMeta);
+    } else {
+        productSel.addEventListener('change', updateMeta);
+    }
+    valInput.addEventListener('input', updatePreview);
+    typeSel.addEventListener('change', updatePreview);
+    updateMeta();
+
+    document.getElementById('btnGenerateCode128').addEventListener('click', async function () {
+        const productId = Number(productSel.value) || null;
+        const customPrefix = document.getElementById('genPrefix').value.trim();
+        const res = await ErpBarcode.apiFetch('/api/product-barcodes/generate', {
+            method: 'POST',
+            body: { productId, customPrefix, assignToProduct: false }
+        });
+        if (!res.ok) {
+            ErpBarcode.notify(res.message, 'error');
+            return;
+        }
+        typeSel.value = 'Code 128';
+        valInput.value = res.data.barcodeValue;
+        document.getElementById('genSvgPreview').innerHTML = res.data.barcodeSvg;
+        lastAssignedId = null;
+        printBtn.disabled = true;
+    });
+
+    document.getElementById('btnAssignBarcode').addEventListener('click', async function () {
+        const productId = Number(productSel.value);
+        const barcodeValue = valInput.value.trim();
+        const barcodeType = typeSel.value;
+        const isPrimary = document.getElementById('genMakePrimary').checked;
+
+        if (!productId) {
+            ErpBarcode.notify('Please select a target product.', 'warning');
+            return;
+        }
+        if (!barcodeValue) {
+            ErpBarcode.notify('Enter or generate a barcode value first.', 'warning');
+            return;
+        }
+
+        const res = await ErpBarcode.apiFetch('/api/product-barcodes', {
+            method: 'POST',
+            body: { productId, barcodeValue, barcodeType, isPrimary, isActive: true }
+        });
+        if (!res.ok) {
+            ErpBarcode.notify(res.message, 'error');
+            document.getElementById('genValidationFeedback').innerHTML = `<span class="text-danger fw-semibold">${ErpBarcode.escapeHtml(res.message)}</span>`;
+            return;
+        }
+        ErpBarcode.notify(res.message, 'success');
+        document.getElementById('genValidationFeedback').innerHTML = `<span class="text-success fw-semibold"><i class="fa-solid fa-check-circle me-1"></i>Assigned ${ErpBarcode.escapeHtml(res.data.barcodeValue)} (${ErpBarcode.escapeHtml(res.data.barcodeType)})</span>`;
+        lastAssignedId = res.data.id;
+        printBtn.disabled = false;
+    });
+
+    printBtn.addEventListener('click', function () {
+        if (lastAssignedId) {
+            window.open(`/Barcode/PrintLabels?barcodeIds=${lastAssignedId}&qty=1`, '_blank');
+        }
+    });
+});
+</script>
+}

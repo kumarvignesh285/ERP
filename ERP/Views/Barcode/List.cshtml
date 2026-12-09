@@ -1,0 +1,429 @@
+@model BarcodeListViewModel
+@{
+    ViewData["Title"] = "Barcode List";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="m-0 fw-bold text-primary"><i class="fa-solid fa-list me-2"></i>Product Barcodes Directory</h4>
+        <p class="text-muted small m-0 mt-1">Manage multiple barcodes per product, set primary scan codes, and print thermal or sheet labels</p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-outline-success btn-sm" id="btnPrintSelectedBarcodes">
+            <i class="fa-solid fa-print me-1"></i> Print Selected Labels
+        </button>
+        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addBarcodeModal">
+            <i class="fa-solid fa-plus me-1"></i> Add Barcode
+        </button>
+    </div>
+</div>
+
+<!-- Filters -->
+<div class="card border-0 shadow-sm rounded-4 mb-3">
+    <div class="card-body py-3">
+        <form method="get" action="/Barcode/List" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold text-muted mb-1">Search Barcode, SKU, or Product Name</label>
+                <input type="text" name="search" value="@Model.Filter.Search" class="form-control form-control-sm" placeholder="Scan or type keyword..." />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold text-muted mb-1">Category</label>
+                <select name="categoryId" class="form-select form-select-sm">
+                    <option value="">All Categories</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat.Id" selected="@(Model.Filter.CategoryId == cat.Id)">@cat.CategoryName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Type</label>
+                <select name="barcodeType" class="form-select form-select-sm">
+                    <option value="">All Types</option>
+                    <option value="Code 128" selected="@(Model.Filter.BarcodeType == "Code 128")">Code 128</option>
+                    <option value="EAN-13" selected="@(Model.Filter.BarcodeType == "EAN-13")">EAN-13</option>
+                    <option value="UPC-A" selected="@(Model.Filter.BarcodeType == "UPC-A")">UPC-A</option>
+                    <option value="Code 39" selected="@(Model.Filter.BarcodeType == "Code 39")">Code 39</option>
+                    <option value="QR Code" selected="@(Model.Filter.BarcodeType == "QR Code")">QR Code</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold text-muted mb-1">Status</label>
+                <select name="isActive" class="form-select form-select-sm">
+                    <option value="">All</option>
+                    <option value="true" selected="@(Model.Filter.IsActive == true)">Active</option>
+                    <option value="false" selected="@(Model.Filter.IsActive == false)">Disabled</option>
+                </select>
+            </div>
+            <div class="col-md-1 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-primary w-100"><i class="fa-solid fa-filter"></i></button>
+                <a href="/Barcode/List" class="btn btn-sm btn-outline-secondary" title="Clear"><i class="fa-solid fa-xmark"></i></a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Table -->
+<div class="card border-0 shadow-sm rounded-4">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="barcodeListTable">
+                <thead class="table-light">
+                    <tr>
+                        <th style="width: 36px;"><input type="checkbox" class="form-check-input" id="selectAllBarcodesChk" /></th>
+                        <th>Product</th>
+                        <th>Category</th>
+                        <th>Barcode Value</th>
+                        <th>Preview</th>
+                        <th>Type</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.Items.Count == 0)
+                    {
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-5">No barcode records match the filter criteria.</td>
+                        </tr>
+                    }
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td><input type="checkbox" class="form-check-input barcode-row-chk" value="@item.Id" /></td>
+                            <td>
+                                <div class="fw-semibold text-dark">@item.ProductName</div>
+                                <small class="text-muted font-monospace">@item.ProductCode &bull; Stock: @item.CurrentStock.ToString("0.##") @item.UnitSymbol</small>
+                            </td>
+                            <td>@item.CategoryName</td>
+                            <td class="font-monospace fw-bold">@item.BarcodeValue</td>
+                            <td>
+                                <div style="max-width: 160px;">@Html.Raw(item.BarcodeSvg)</div>
+                            </td>
+                            <td><span class="badge bg-light text-dark border">@item.BarcodeType</span></td>
+                            <td>
+                                @if (item.IsPrimary)
+                                {
+                                    <span class="badge bg-primary">Primary</span>
+                                }
+                                else if (item.IsActive)
+                                {
+                                    <button type="button" class="btn btn-outline-primary btn-xs py-0 px-2 btn-set-primary" data-id="@item.Id" title="Make Primary">
+                                        Set Primary
+                                    </button>
+                                }
+                            </td>
+                            <td>
+                                <button type="button" class="btn btn-xs py-0 px-2 @(item.IsActive ? "btn-success-subtle text-success border border-success" : "btn-secondary-subtle text-secondary border") btn-toggle-barcode" data-id="@item.Id">
+                                    @(item.IsActive ? "Enabled" : "Disabled")
+                                </button>
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <a href="/Barcode/PrintLabels?barcodeIds=@item.Id&qty=1" target="_blank" class="btn btn-sm btn-outline-dark" title="Print Label"><i class="fa-solid fa-print"></i></a>
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-edit-barcode"
+                                        data-id="@item.Id"
+                                        data-product-name="@item.ProductName"
+                                        data-value="@item.BarcodeValue"
+                                        data-type="@item.BarcodeType"
+                                        data-primary="@item.IsPrimary.ToString().ToLowerInvariant()"
+                                        data-active="@item.IsActive.ToString().ToLowerInvariant()">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-delete-barcode" data-id="@item.Id" data-value="@item.BarcodeValue">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+    @if (Model.TotalCount > Model.PageSize)
+    {
+        var totalPages = (int)Math.Ceiling((double)Model.TotalCount / Model.PageSize);
+        <div class="card-footer bg-white d-flex justify-content-between align-items-center">
+            <small class="text-muted">Showing @Model.Items.Count of @Model.TotalCount barcodes</small>
+            <nav>
+                <ul class="pagination pagination-sm mb-0">
+                    @for (int p = 1; p <= totalPages; p++)
+                    {
+                        <li class="page-item @(p == Model.Page ? "active" : "")">
+                            <a class="page-link" href="/Barcode/List?search=@Model.Filter.Search&categoryId=@Model.Filter.CategoryId&barcodeType=@Model.Filter.BarcodeType&isActive=@Model.Filter.IsActive&page=@p">@p</a>
+                        </li>
+                    }
+                </ul>
+            </nav>
+        </div>
+    }
+</div>
+
+<!-- Add Barcode Modal -->
+<div class="modal fade" id="addBarcodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="fa-solid fa-barcode me-2 text-primary"></i>Assign Barcode to Product</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small">Product *</label>
+                    <select id="addBarcodeProductId" class="form-select select2-modal">
+                        <option value="">-- Select Product --</option>
+                        @foreach (var p in Model.Products)
+                        {
+                            <option value="@p.ProductId">@p.ProductName (@p.ProductCode)</option>
+                        }
+                    </select>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold small">Symbology *</label>
+                        <select id="addBarcodeType" class="form-select">
+                            <option value="Code 128" selected="@(Model.Settings.DefaultBarcodeFormat == "Code 128")">Code 128 (Internal/General)</option>
+                            <option value="EAN-13" selected="@(Model.Settings.DefaultBarcodeFormat == "EAN-13")">EAN-13 (Manufacturer 13-digit)</option>
+                            <option value="UPC-A" selected="@(Model.Settings.DefaultBarcodeFormat == "UPC-A")">UPC-A (Manufacturer 12-digit)</option>
+                            <option value="Code 39" selected="@(Model.Settings.DefaultBarcodeFormat == "Code 39")">Code 39</option>
+                            <option value="QR Code" selected="@(Model.Settings.DefaultBarcodeFormat == "QR Code")">QR Code</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label fw-semibold small">Barcode Value *</label>
+                        <div class="input-group">
+                            <input type="text" id="addBarcodeValue" class="form-control font-monospace" placeholder="Scan or enter barcode..." />
+                            <button type="button" class="btn btn-outline-primary" id="btnGenInternalInModal" title="Generate Internal Code 128">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary" id="btnCamScanInAddModal" title="Scan via Camera">
+                                <i class="fa-solid fa-camera"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="mb-3 p-3 bg-light rounded-3 text-center" id="addBarcodeSvgPreview">
+                    <span class="text-muted small">Preview appears here</span>
+                </div>
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="addBarcodePrimary" checked />
+                    <label class="form-check-label small fw-semibold" for="addBarcodePrimary">Set as Primary Product Barcode</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveAddBarcode"><i class="fa-solid fa-save me-1"></i> Save Barcode</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Barcode Modal -->
+<div class="modal fade" id="editBarcodeModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="fa-solid fa-pen me-2 text-primary"></i>Edit Barcode</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="editBarcodeId" />
+                <p class="small text-muted mb-2">Product: <strong id="editBarcodeProductLabel" class="text-dark"></strong></p>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-5">
+                        <label class="form-label fw-semibold small">Symbology *</label>
+                        <select id="editBarcodeType" class="form-select">
+                            <option value="Code 128">Code 128</option>
+                            <option value="EAN-13">EAN-13</option>
+                            <option value="UPC-A">UPC-A</option>
+                            <option value="Code 39">Code 39</option>
+                            <option value="QR Code">QR Code</option>
+                        </select>
+                    </div>
+                    <div class="col-md-7">
+                        <label class="form-label fw-semibold small">Barcode Value *</label>
+                        <input type="text" id="editBarcodeValue" class="form-control font-monospace" />
+                    </div>
+                </div>
+                <div class="mb-3 p-3 bg-light rounded-3 text-center" id="editBarcodeSvgPreview"></div>
+                <div class="d-flex gap-4">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="editBarcodePrimary" />
+                        <label class="form-check-label small fw-semibold" for="editBarcodePrimary">Primary Barcode</label>
+                    </div>
+                    <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" id="editBarcodeActive" />
+                        <label class="form-check-label small fw-semibold" for="editBarcodeActive">Enabled</label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnSaveEditBarcode"><i class="fa-solid fa-save me-1"></i> Update</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const addModalEl = document.getElementById('addBarcodeModal');
+    const editModalEl = document.getElementById('editBarcodeModal');
+
+    if (window.jQuery && jQuery.fn.select2) {
+        jQuery('#addBarcodeProductId').select2({ dropdownParent: jQuery('#addBarcodeModal'), width: '100%' });
+    }
+
+    function refreshAddPreview() {
+        ErpBarcode.renderSvgInto('#addBarcodeSvgPreview',
+            document.getElementById('addBarcodeValue').value,
+            document.getElementById('addBarcodeType').value, 50);
+    }
+
+    function refreshEditPreview() {
+        ErpBarcode.renderSvgInto('#editBarcodeSvgPreview',
+            document.getElementById('editBarcodeValue').value,
+            document.getElementById('editBarcodeType').value, 50);
+    }
+
+    document.getElementById('addBarcodeValue').addEventListener('input', refreshAddPreview);
+    document.getElementById('addBarcodeType').addEventListener('change', refreshAddPreview);
+    document.getElementById('editBarcodeValue').addEventListener('input', refreshEditPreview);
+    document.getElementById('editBarcodeType').addEventListener('change', refreshEditPreview);
+
+    document.getElementById('btnGenInternalInModal').addEventListener('click', async function () {
+        const productId = Number(document.getElementById('addBarcodeProductId').value) || null;
+        const res = await ErpBarcode.apiFetch('/api/product-barcodes/generate', {
+            method: 'POST',
+            body: { productId: productId, assignToProduct: false }
+        });
+        if (!res.ok) {
+            ErpBarcode.notify(res.message, 'error');
+            return;
+        }
+        document.getElementById('addBarcodeType').value = 'Code 128';
+        document.getElementById('addBarcodeValue').value = res.data.barcodeValue;
+        document.getElementById('addBarcodeSvgPreview').innerHTML = res.data.barcodeSvg;
+    });
+
+    document.getElementById('btnCamScanInAddModal').addEventListener('click', function () {
+        ErpBarcode.openCameraModal({
+            continuous: false,
+            onScan: function (code) {
+                document.getElementById('addBarcodeValue').value = code;
+                if (/^\d{13}$/.test(code)) document.getElementById('addBarcodeType').value = 'EAN-13';
+                else if (/^\d{12}$/.test(code)) document.getElementById('addBarcodeType').value = 'UPC-A';
+                refreshAddPreview();
+            }
+        });
+    });
+
+    document.getElementById('btnSaveAddBarcode').addEventListener('click', async function () {
+        const productId = Number(document.getElementById('addBarcodeProductId').value);
+        const barcodeValue = document.getElementById('addBarcodeValue').value.trim();
+        const barcodeType = document.getElementById('addBarcodeType').value;
+        const isPrimary = document.getElementById('addBarcodePrimary').checked;
+
+        if (!productId || !barcodeValue) {
+            ErpBarcode.notify('Please select a product and enter/generate a barcode.', 'warning');
+            return;
+        }
+
+        const res = await ErpBarcode.apiFetch('/api/product-barcodes', {
+            method: 'POST',
+            body: { productId, barcodeValue, barcodeType, isPrimary, isActive: true }
+        });
+        if (!res.ok) {
+            ErpBarcode.notify(res.message, 'error');
+            return;
+        }
+        ErpBarcode.notify(res.message, 'success');
+        location.reload();
+    });
+
+    document.querySelectorAll('.btn-edit-barcode').forEach(btn => {
+        btn.addEventListener('click', function () {
+            document.getElementById('editBarcodeId').value = this.dataset.id;
+            document.getElementById('editBarcodeProductLabel').textContent = this.dataset.productName;
+            document.getElementById('editBarcodeValue').value = this.dataset.value;
+            document.getElementById('editBarcodeType').value = this.dataset.type;
+            document.getElementById('editBarcodePrimary').checked = this.dataset.primary === 'true';
+            document.getElementById('editBarcodeActive').checked = this.dataset.active === 'true';
+            refreshEditPreview();
+            bootstrap.Modal.getOrCreateInstance(editModalEl).show();
+        });
+    });
+
+    document.getElementById('btnSaveEditBarcode').addEventListener('click', async function () {
+        const id = document.getElementById('editBarcodeId').value;
+        const res = await ErpBarcode.apiFetch(`/api/product-barcodes/${id}`, {
+            method: 'PUT',
+            body: {
+                barcodeValue: document.getElementById('editBarcodeValue').value.trim(),
+                barcodeType: document.getElementById('editBarcodeType').value,
+                isPrimary: document.getElementById('editBarcodePrimary').checked,
+                isActive: document.getElementById('editBarcodeActive').checked
+            }
+        });
+        if (!res.ok) {
+            ErpBarcode.notify(res.message, 'error');
+            return;
+        }
+        ErpBarcode.notify(res.message, 'success');
+        location.reload();
+    });
+
+    document.querySelectorAll('.btn-set-primary').forEach(btn => {
+        btn.addEventListener('click', async function () {
+            const res = await ErpBarcode.apiFetch(`/api/product-barcodes/${this.dataset.id}/set-primary`, { method: 'POST' });
+            if (!res.ok) return ErpBarcode.notify(res.message, 'error');
+            ErpBarcode.notify(res.message, 'success');
+            location.reload();
+        });
+    });
+
+    document.querySelectorAll('.btn-toggle-barcode').forEach(btn => {
+        btn.addEventListener('click', async function () {
+            const res = await ErpBarcode.apiFetch(`/api/product-barcodes/${this.dataset.id}/toggle-status`, { method: 'POST', body: {} });
+            if (!res.ok) return ErpBarcode.notify(res.message, 'error');
+            ErpBarcode.notify(res.message, 'success');
+            location.reload();
+        });
+    });
+
+    document.querySelectorAll('.btn-delete-barcode').forEach(btn => {
+        btn.addEventListener('click', async function () {
+            const id = this.dataset.id;
+            const val = this.dataset.value;
+            const ok = await Swal.fire({
+                title: 'Delete Barcode?',
+                text: `Remove barcode '${val}'? Existing invoices and stock records are preserved.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc2626',
+                confirmButtonText: 'Yes, Delete'
+            });
+            if (!ok.isConfirmed) return;
+            const res = await ErpBarcode.apiFetch(`/api/product-barcodes/${id}`, { method: 'DELETE' });
+            if (!res.ok) return ErpBarcode.notify(res.message, 'error');
+            ErpBarcode.notify(res.message, 'success');
+            location.reload();
+        });
+    });
+
+    document.getElementById('selectAllBarcodesChk').addEventListener('change', function () {
+        document.querySelectorAll('.barcode-row-chk').forEach(c => c.checked = this.checked);
+    });
+
+    document.getElementById('btnPrintSelectedBarcodes').addEventListener('click', function () {
+        const ids = Array.from(document.querySelectorAll('.barcode-row-chk:checked')).map(c => c.value);
+        if (ids.length === 0) {
+            ErpBarcode.notify('Select at least one barcode row to print labels.', 'warning');
+            return;
+        }
+        window.open(`/Barcode/Labels?barcodeIds=${encodeURIComponent(ids.join(','))}`, '_blank');
+    });
+});
+</script>
+}

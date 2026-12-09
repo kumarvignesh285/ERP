@@ -1,7 +1,13 @@
 @model PurchasePageViewModel<PurchaseInvoice>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
+@inject ERP.Interfaces.IPermissionService PermissionService
 @{
     ViewData["Title"] = "Purchase Invoice";
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
+    var canRegisterUnknown = barcodeSettings.AllowUnknownBarcodeRegistration && await PermissionService.HasPermissionAsync(User, "Barcode Management", "Edit");
 }
+
+@Html.AntiForgeryToken()
 
 <!-- List View -->
 <div id="listView">
@@ -52,9 +58,9 @@
                             <th>Invoice No</th>
                             <th>Date</th>
                             <th>Supplier</th>
-                            <th>Grand Total</th>
-                            <th>Paid Amount</th>
-                            <th>Balance</th>
+                            <th class="text-end">Grand Total</th>
+                            <th class="text-end">Paid Amount</th>
+                            <th class="text-end">Balance</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
                     </thead>
@@ -65,10 +71,10 @@
                                 <td class="fw-bold text-primary">@inv.InvoiceNumber</td>
                                 <td>@inv.InvoiceDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@inv.Supplier?.SupplierName</td>
-                                <td class="fw-bold text-dark">₹@inv.GrandTotal.ToString("N2")</td>
-                                <td>₹@inv.PaidAmount.ToString("N2")</td>
-                                <td class="text-danger fw-bold">₹@inv.BalanceAmount.ToString("N2")</td>
-                                <td class="text-center no-print">
+                                <td class="text-end fw-bold text-dark">₹@inv.GrandTotal.ToString("N2")</td>
+                                <td class="text-end">₹@inv.PaidAmount.ToString("N2")</td>
+                                <td class="text-end text-danger fw-bold">₹@inv.BalanceAmount.ToString("N2")</td>
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
                                         <button class="btn btn-sm btn-outline-primary" onclick="editInvoice(@inv.Id)" title="Edit"><i class="fa-solid fa-pen"></i></button>
                                         <button class="btn btn-sm btn-outline-secondary" onclick="ErpPrint.printBillById('purchaseInvoice', @inv.Id)" title="Print"><i class="fa-solid fa-print"></i></button>
@@ -93,50 +99,84 @@
 
     <div class="card shadow-sm border-0">
         <div class="card-body p-4">
-            <form id="invoiceForm">
-                <input type="hidden" id="Id" name="Id" value="0" />
+            <form asp-controller="Purchase" asp-action="SaveInvoice" method="post" id="invoiceForm">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small mb-3"></div>
+                <input type="hidden" asp-for="Form!.Id" id="Id" value="0" />
                 
                 <div class="row g-3 mb-4">
                     <div class="col-12 col-sm-6 col-md-2">
-                        <label class="form-label fw-semibold text-dark">Invoice Number <span class="text-danger">*</span></label>
+                        <label asp-for="Form!.InvoiceNumber" class="form-label fw-semibold text-dark">Invoice Number <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-hashtag text-muted"></i></span>
-                            <input type="text" id="InvoiceNumber" class="form-control border-start-0 fw-bold" required readonly />
+                            <input asp-for="Form!.InvoiceNumber" id="InvoiceNumber" class="form-control border-start-0 fw-bold" required readonly />
                         </div>
+                        <span asp-validation-for="Form!.InvoiceNumber" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-2">
-                        <label class="form-label fw-semibold text-dark">Invoice Date <span class="text-danger">*</span></label>
+                        <label asp-for="Form!.InvoiceDate" class="form-label fw-semibold text-dark">Invoice Date <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-regular fa-calendar text-muted"></i></span>
-                            <input type="date" id="InvoiceDate" class="form-control border-start-0" required value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                            <input asp-for="Form!.InvoiceDate" type="date" id="InvoiceDate" class="form-control border-start-0" required />
                         </div>
+                        <span asp-validation-for="Form!.InvoiceDate" class="text-danger small mt-1 d-block"></span>
                     </div>
-                    <div class="col-12 col-sm-6 col-md-3">
-                        <label class="form-label fw-semibold text-dark">Supplier <span class="text-danger">*</span></label>
-                        <select id="SupplierId" class="form-select select2" required>
+                    <div class="col-12 col-sm-6 col-md-2">
+                        <label asp-for="Form!.SupplierId" class="form-label fw-semibold text-dark">Supplier <span class="text-danger">*</span></label>
+                        <select asp-for="Form!.SupplierId" id="SupplierId" class="form-select select2" onchange="onSupplierSelect(this)" required>
                             <option value="">Select Supplier</option>
                             @foreach (var s in Model.Suppliers)
                             {
                                 <option value="@s.Id">@s.SupplierName (@s.SupplierCode)</option>
                             }
                         </select>
+                        <span asp-validation-for="Form!.SupplierId" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-2">
+                        <label asp-for="Form!.PurchaseOrderId" class="form-label fw-semibold text-dark">Purchase Order</label>
+                        <select asp-for="Form!.PurchaseOrderId" id="PurchaseOrderId" class="form-select select2" onchange="onOrderSelect(this)">
+                            <option value="">Select Order (Optional)</option>
+                            @if (Model.Orders != null)
+                            {
+                                foreach (var o in Model.Orders)
+                                {
+                                    <option value="@o.Id">@o.OrderNumber (@o.OrderDate.ToString("dd-MM-yyyy"))</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.PurchaseOrderId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-2">
+                        <label asp-for="Form!.GoodsReceiptNoteId" class="form-label fw-semibold text-dark">GRN</label>
+                        <select asp-for="Form!.GoodsReceiptNoteId" id="GoodsReceiptNoteId" class="form-select select2" onchange="onGRNSelect(this)">
+                            <option value="">Select GRN (Optional)</option>
+                            @if (Model.GRNs != null)
+                            {
+                                foreach (var g in Model.GRNs)
+                                {
+                                    <option value="@g.Id">@g.GRNNumber (@g.GRNDate.ToString("dd-MM-yyyy"))</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.GoodsReceiptNoteId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-1">
                         <label class="form-label fw-semibold text-dark">Credit Days</label>
                         <input type="number" id="CreditDays" class="form-control" value="0" placeholder="0" />
                     </div>
                     <div class="col-12 col-sm-6 col-md-2">
-                        <label class="form-label fw-semibold text-dark">Status <span class="text-danger">*</span></label>
-                        <select id="Status" class="form-select" required>
+                        <label asp-for="Form!.Status" class="form-label fw-semibold text-dark">Status <span class="text-danger">*</span></label>
+                        <select asp-for="Form!.Status" id="Status" class="form-select" required>
                             <option value="Draft">Draft</option>
-                            <option value="Pending">Pending</option>
+                            <option value="Pending" selected>Pending</option>
                             <option value="Paid">Paid</option>
                             <option value="Cancelled">Cancelled</option>
                         </select>
+                        <span asp-validation-for="Form!.Status" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-1 d-flex align-items-center pt-md-4">
                         <div class="form-check form-switch m-0">
-                            <input class="form-check-input" type="checkbox" id="WithGST" name="WithGST" onchange="toggleGST(this)" />
+                            <input class="form-check-input" type="checkbox" asp-for="Form!.WithGST" id="WithGST" onchange="toggleGST(this)" />
                             <label class="form-check-label fw-bold text-dark" for="WithGST">
                                 GST
                             </label>
@@ -146,9 +186,42 @@
 
                 <hr class="my-4" />
 
+                @if (barcodeSettings.EnableBarcodeModule)
+                {
+                    <div class="card border border-info-subtle bg-info-subtle bg-opacity-10 rounded-3 mb-3 shadow-xs">
+                        <div class="card-body py-2.5 px-3">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-7 col-lg-6">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-dark text-white" title="Purchase Barcode Scanner">
+                                            <i class="fa-solid fa-barcode me-1"></i> Scan Item
+                                        </span>
+                                        <input type="text" id="purchaseBarcodeInput" class="form-control font-monospace fw-bold"
+                                               placeholder="Scan supplier/internal barcode &amp; press Enter (F2)..." autocomplete="off" />
+                                        <button type="button" class="btn btn-primary" id="btnPurchaseScanAdd">
+                                            <i class="fa-solid fa-plus me-1"></i> Add
+                                        </button>
+                                        @if (barcodeSettings.EnableCameraScanning)
+                                        {
+                                            <button type="button" class="btn btn-outline-dark" id="btnPurchaseCameraScan" title="Camera Scan">
+                                                <i class="fa-solid fa-camera"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-5 col-lg-6 text-md-end">
+                                    <span id="purchaseScanFeedback" class="small text-muted fw-semibold">
+                                        Scan item barcodes to auto-select products @(canRegisterUnknown ? "or link unknown supplier barcodes" : "")
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="m-0 fw-bold text-dark"><i class="fa-solid fa-list-check me-2 text-primary"></i> Line Items</h5>
-                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addRow()"><i class="fa-solid fa-plus me-1"></i> Add Item Row</button>
+                    <button type="button" class="btn btn-add-line-item shadow-xs" onclick="addRow()"><i class="fa-solid fa-plus"></i> Add Line Item</button>
                 </div>
 
                 <div class="table-responsive mb-4">
@@ -172,8 +245,8 @@
 
                 <div class="d-flex justify-content-between flex-wrap gap-3 mb-4">
                     <div class="flex-grow-1 w-100" style="max-width: 500px;">
-                        <label class="form-label fw-semibold text-dark">Notes / Terms</label>
-                        <textarea id="Remarks" class="form-control" rows="3" placeholder="Purchase invoice remarks..."></textarea>
+                        <label asp-for="Form!.Notes" class="form-label fw-semibold text-dark">Notes / Terms</label>
+                        <textarea asp-for="Form!.Notes" id="Remarks" class="form-control" rows="3" placeholder="Purchase invoice remarks..."></textarea>
                     </div>
                     
                     <div class="summary-calc-card text-end ms-auto shadow-sm">
@@ -203,6 +276,7 @@
 </div>
 
 @section Scripts {
+    <partial name="_ValidationScriptsPartial" />
     <script>
         var productsList = @Json.Serialize(Model.ProductLookups);
         if (productsList) {
@@ -228,6 +302,9 @@
             $('#InvoiceNumber').prop('readonly', true);
             $('#itemsTable tbody').empty();
             $('#SupplierId').val('').trigger('change');
+            $('#PurchaseOrderId').val('').trigger('change.select2');
+            $('#GoodsReceiptNoteId').val('').trigger('change.select2');
+            $('#Status').val('Pending');
             $('#InvoiceDate').val('@DateTime.Today.ToString("yyyy-MM-dd")');
             $('#WithGST').prop('checked', false);
             $('.gst-column').hide();
@@ -235,6 +312,7 @@
                 $('#InvoiceNumber').val(res.billNumber);
             });
             addRow();
+            setTimeout(function () { $('#purchaseBarcodeInput').focus(); }, 120);
         }
 
         function editInvoice(id) {
@@ -250,6 +328,11 @@
                 }
                 
                 $('#SupplierId').val(window.getVal(inv, 'supplierId')).trigger('change');
+                var pOrderId = window.getVal(inv, 'purchaseOrderId');
+                $('#PurchaseOrderId').val(pOrderId ? pOrderId : '').trigger('change.select2');
+                var grnId = window.getVal(inv, 'goodsReceiptNoteId');
+                $('#GoodsReceiptNoteId').val(grnId ? grnId : '').trigger('change.select2');
+                $('#Status').val(window.getVal(inv, 'status') || 'Pending');
                 $('#Remarks').val(window.getVal(inv, 'notes') || '');
                 
                 var payTerms = window.getVal(inv, 'paymentTerms') || '';
@@ -332,7 +415,7 @@
                         <input type="text" class="form-control total-input" value="0.00" readonly />
                     </td>
                     <td class="text-center">
-                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="removeRow(this)"><i class="fa-solid fa-trash"></i></button>
+                        <button type="button" class="btn btn-delete-row" onclick="removeRow(this)" title="Delete Row"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 </tr>
             `;
@@ -357,6 +440,7 @@
                 $row.find('.total-input').val((existingItem.quantity * existingItem.rate).toFixed(2));
             }
         }
+        window.addRow = addRow;
 
         function removeRow(btn) {
             $(btn).closest('tr').remove();
@@ -435,6 +519,24 @@
             }
         }
 
+        $(function () {
+            if (window.ErpBarcode && document.getElementById('purchaseBarcodeInput')) {
+                ErpBarcode.attachVoucherScanner({
+                    mode: 'purchase',
+                    input: '#purchaseBarcodeInput',
+                    button: '#btnPurchaseScanAdd',
+                    cameraButton: '#btnPurchaseCameraScan',
+                    feedback: '#purchaseScanFeedback',
+                    allowUnknownRegistration: @(canRegisterUnknown ? "true" : "false"),
+                    getProductsList: function () { return productsList; },
+                    addRowFn: addRow,
+                    calcRowFn: calculateRow,
+                    calcTotalsFn: calculateTotals,
+                    withGstSelector: '#WithGST'
+                });
+            }
+        });
+
         function saveInvoice() {
             var items = [];
             var isValid = true;
@@ -477,12 +579,15 @@
                 invoiceNumber: $('#InvoiceNumber').val(),
                 invoiceDate: $('#InvoiceDate').val(),
                 supplierId: parseInt(supplierId),
+                purchaseOrderId: parseInt($('#PurchaseOrderId').val()) || null,
+                goodsReceiptNoteId: parseInt($('#GoodsReceiptNoteId').val()) || null,
                 notes: $('#Remarks').val(),
                 paymentTerms: $('#CreditDays').val() + " Days",
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
-                balanceAmount: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
+                status: $('#Status').val() || "Pending",
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
+                balanceAmount: window.parseCurrency($('#lblGrandTotal').text()),
                 items: items,
                 withGST: $('#WithGST').is(':checked')
             };
@@ -520,6 +625,86 @@
                 rowElement: '#row-' + id,
                 title: 'Delete Purchase Invoice?',
                 message: 'This will reduce stock inventory and revert accounting voucher entries! This action cannot be undone.'
+            });
+        }
+
+        function onSupplierSelect(select) {
+            var supplierId = $(select).val();
+            var $orderSelect = $('#PurchaseOrderId');
+            var $grnSelect = $('#GoodsReceiptNoteId');
+            $orderSelect.empty().append('<option value="">Select Order (Optional)</option>');
+            $grnSelect.empty().append('<option value="">Select GRN (Optional)</option>');
+            if (!supplierId) {
+                $orderSelect.trigger('change.select2');
+                $grnSelect.trigger('change.select2');
+                return;
+            }
+
+            $.get('/Purchase/GetOrdersBySupplier/' + supplierId, function(orders) {
+                if (orders && orders.length > 0) {
+                    orders.forEach(function(o) {
+                        $orderSelect.append(`<option value="${o.id}">${o.orderNumber} (${o.orderDate}) - Total: ₹${o.grandTotal.toFixed(2)} [${o.status}]</option>`);
+                    });
+                }
+                $orderSelect.trigger('change.select2');
+            });
+
+            $.get('/Purchase/GetGRNsBySupplier/' + supplierId, function(grns) {
+                if (grns && grns.length > 0) {
+                    grns.forEach(function(g) {
+                        $grnSelect.append(`<option value="${g.id}">${g.grnNumber} (${g.grnDate}) - Total: ₹${g.grandTotal.toFixed(2)} [${g.status}]</option>`);
+                    });
+                }
+                $grnSelect.trigger('change.select2');
+            });
+        }
+
+        function onOrderSelect(select) {
+            var orderId = $(select).val();
+            if (!orderId) return;
+
+            $.get('/Purchase/GetOrderPendingItemsForReceipt/' + orderId, function(items) {
+                if (!items || items.length === 0) return;
+                $('#itemsTable tbody').empty();
+                var hasGst = false;
+                items.forEach(function(item) {
+                    if (item.taxPercentage > 0) hasGst = true;
+                    addRow({
+                        productId: item.productId,
+                        quantity: item.pendingQuantity > 0 ? item.pendingQuantity : item.orderedQuantity,
+                        rate: item.rate,
+                        taxPercentage: item.taxPercentage
+                    });
+                });
+                if (hasGst) {
+                    $('#WithGST').prop('checked', true);
+                    $('.gst-column').show();
+                }
+                calculateTotals();
+            });
+        }
+
+        function onGRNSelect(select) {
+            var grnId = $(select).val();
+            if (!grnId) return;
+
+            $.getJSON('/Purchase/GetGRN/' + grnId, function(g) {
+                if (!g || !g.items || g.items.length === 0) return;
+                $('#itemsTable tbody').empty();
+                var hasGst = g.withGST;
+                g.items.forEach(function(item) {
+                    addRow({
+                        productId: item.productId,
+                        quantity: item.quantity,
+                        rate: item.rate,
+                        taxPercentage: item.taxPercentage
+                    });
+                });
+                if (hasGst) {
+                    $('#WithGST').prop('checked', true);
+                    $('.gst-column').show();
+                }
+                calculateTotals();
             });
         }
     </script>

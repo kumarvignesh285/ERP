@@ -28,4 +28,14 @@ public interface IPurchaseService
     Task<PurchaseReturn?> GetReturnByIdAsync(int id);
     Task<PurchaseReturn> SaveReturnAsync(PurchaseReturn purchaseReturn);
     Task<(bool Success, string Message)> DeleteReturnAsync(int id);
+    Task<List<PurchaseInvoice>> GetInvoicesBySupplierIdAsync(int supplierId);
+    Task<List<ERP.ViewModels.ReturnItemDto>> GetReturnableInvoiceItemsAsync(int invoiceId, int? excludeReturnId = null);
+
+    // Purchase Workflow Conversions & Document Links
+    Task<GoodsReceiptNote> ConvertOrderToGRNAsync(int orderId);
+    Task<PurchaseInvoice> ConvertOrderToInvoiceAsync(int orderId);
+    Task<PurchaseInvoice> ConvertGRNToInvoiceAsync(int grnId);
+    Task<List<PurchaseOrder>> GetOrdersBySupplierIdAsync(int supplierId);
+    Task<List<GoodsReceiptNote>> GetGRNsBySupplierIdAsync(int supplierId);
+    Task<List<ERP.ViewModels.OrderItemPendingDto>> GetOrderPendingItemsForReceiptAsync(int orderId);
 }

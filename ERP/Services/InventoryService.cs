@@ -24,11 +24,16 @@ public class InventoryService : IInventoryService
             .ToListAsync();
     }
 
-    public async Task UpdateOpeningStockAsync(int productId, decimal quantity)
+    public async Task UpdateOpeningStockAsync(int productId, decimal quantity, int? warehouseId = null)
     {
         var product = await _context.Products.FindAsync(productId);
         if (product != null)
         {
+            if (warehouseId.HasValue && warehouseId.Value > 0)
+            {
+                product.WarehouseId = warehouseId.Value;
+            }
+
             // Calculate stock difference to adjust current stock
             var difference = quantity - product.OpeningStock;
             product.OpeningStock = quantity;
@@ -39,10 +44,16 @@ public class InventoryService : IInventoryService
             var existingTx = await _context.StockTransactions
                 .FirstOrDefaultAsync(t => t.TransactionType == "Opening" && t.ReferenceNumber == refNo && t.ProductId == productId);
 
+            var targetWarehouseId = warehouseId ?? product.WarehouseId;
+
             if (existingTx != null)
             {
                 existingTx.Quantity = quantity;
                 existingTx.TransactionDate = DateTime.Now;
+                if (targetWarehouseId.HasValue)
+                {
+                    existingTx.WarehouseId = targetWarehouseId;
+                }
             }
             else
             {
@@ -55,7 +66,7 @@ public class InventoryService : IInventoryService
                     TransactionDate = DateTime.Now,
                     Remarks = $"Opening Stock registered for {product.ProductName}",
                     Rate = product.PurchasePrice,
-                    WarehouseId = product.WarehouseId
+                    WarehouseId = targetWarehouseId
                 });
             }
 
@@ -91,6 +102,13 @@ public class InventoryService : IInventoryService
             throw new InvalidOperationException("Source warehouse and destination warehouse cannot be the same.");
         if (transfer.Items == null || !transfer.Items.Any() || transfer.Items.Any(i => i.Quantity <= 0))
             throw new InvalidOperationException("Please add at least one line item with a transfer quantity greater than 0.");
+
+        if (transfer.Id == 0 && !string.IsNullOrWhiteSpace(transfer.TransferNumber))
+        {
+            var exists = await _context.StockTransfers.AnyAsync(t => t.TransferNumber == transfer.TransferNumber && t.IsActive);
+            if (exists)
+                throw new InvalidOperationException($"Stock Transfer '{transfer.TransferNumber}' already exists.");
+        }
 
         using var tx = await _context.Database.BeginTransactionAsync();
         try
@@ -201,6 +219,13 @@ public class InventoryService : IInventoryService
             throw new InvalidOperationException("Warehouse selection is required.");
         if (adjustment.Items == null || !adjustment.Items.Any() || adjustment.Items.Any(i => i.Quantity <= 0))
             throw new InvalidOperationException("Please add at least one line item with adjustment quantity > 0.");
+
+        if (adjustment.Id == 0 && !string.IsNullOrWhiteSpace(adjustment.AdjustmentNumber))
+        {
+            var exists = await _context.StockAdjustments.AnyAsync(a => a.AdjustmentNumber == adjustment.AdjustmentNumber && a.IsActive);
+            if (exists)
+                throw new InvalidOperationException($"Stock Adjustment '{adjustment.AdjustmentNumber}' already exists.");
+        }
 
         using var tx = await _context.Database.BeginTransactionAsync();
         try
@@ -333,6 +358,13 @@ public class InventoryService : IInventoryService
         if (verification.Items == null || !verification.Items.Any())
             throw new InvalidOperationException("Please add at least one line item for physical verification.");
 
+        if (verification.Id == 0 && !string.IsNullOrWhiteSpace(verification.VerificationNumber))
+        {
+            var exists = await _context.PhysicalStockVerifications.AnyAsync(v => v.VerificationNumber == verification.VerificationNumber && v.IsActive);
+            if (exists)
+                throw new InvalidOperationException($"Physical Stock Verification '{verification.VerificationNumber}' already exists.");
+        }
+
         using var tx = await _context.Database.BeginTransactionAsync();
         try
         {
@@ -379,10 +411,14 @@ public class InventoryService : IInventoryService
                 var prod = await _context.Products.FindAsync(item.ProductId);
                 if (prod != null)
                 {
-                    item.BookStock = prod.CurrentStock;
+                    // Compute book stock for this specific warehouse
+                    var warehouseBookStock = await GetWarehouseStockAsync(item.ProductId, verification.WarehouseId);
+
+                    item.BookStock = warehouseBookStock;
                     item.Variance = item.PhysicalStock - item.BookStock;
 
-                    prod.CurrentStock = item.PhysicalStock;
+                    // Adjust global company stock by the variance only (preserves other warehouses)
+                    prod.CurrentStock += item.Variance;
 
                     if (item.Variance != 0)
                     {
@@ -395,7 +431,7 @@ public class InventoryService : IInventoryService
                             Quantity = item.Variance,
                             WarehouseId = verification.WarehouseId,
                             Rate = prod.PurchasePrice,
-                            Remarks = $"Stock Verification Variance (Book: {item.BookStock}, Physical: {item.PhysicalStock})"
+                            Remarks = $"Stock Verification Variance (Warehouse ID #{verification.WarehouseId}, Book: {item.BookStock}, Physical: {item.PhysicalStock})"
                         });
                     }
                 }
@@ -439,5 +475,25 @@ public class InventoryService : IInventoryService
 
         await _context.SaveChangesAsync();
         return (true, $"Physical Stock Verification '{verification.VerificationNumber}' deleted and stock reverted successfully.");
+    }
+
+    public async Task<decimal> GetWarehouseStockAsync(int productId, int warehouseId)
+    {
+        var txSum = await _context.StockTransactions
+            .Where(t => t.ProductId == productId && t.WarehouseId == warehouseId && t.IsActive)
+            .SumAsync(t => (decimal?)t.Quantity) ?? 0m;
+
+        var prod = await _context.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId);
+        if (prod != null && prod.WarehouseId == warehouseId && prod.OpeningStock != 0)
+        {
+            var hasOpeningTx = await _context.StockTransactions
+                .AnyAsync(t => t.ProductId == productId && t.TransactionType == "Opening" && t.IsActive);
+            if (!hasOpeningTx)
+            {
+                txSum += prod.OpeningStock;
+            }
+        }
+
+        return txSum;
     }
 }
