@@ -1,6 +1,8 @@
 @model InventoryPageViewModel<PhysicalStockVerification>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
 @{
     ViewData["Title"] = "Physical Stock Verification";
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
 }
 
 @Html.AntiForgeryToken()
@@ -78,6 +80,33 @@
 
                 <hr />
 
+                @if (barcodeSettings.EnableBarcodeModule)
+                {
+                    <div class="card border border-primary-subtle bg-primary-subtle bg-opacity-10 rounded-3 mb-3">
+                        <div class="card-body py-2 px-3">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-7 col-lg-6">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-primary text-white"><i class="fa-solid fa-barcode me-1"></i> Scan Count</span>
+                                        <input type="text" id="pvBarcodeInput" class="form-control font-monospace fw-bold"
+                                               placeholder="Scan item barcode to increment physical count (F2)..." autocomplete="off" />
+                                        <button type="button" class="btn btn-primary" id="btnPvScanAdd"><i class="fa-solid fa-plus me-1"></i> Count +1</button>
+                                        @if (barcodeSettings.EnableCameraScanning)
+                                        {
+                                            <button type="button" class="btn btn-dark" id="btnPvCameraScan" title="Scan via Camera"><i class="fa-solid fa-camera"></i></button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-5 col-lg-6 text-md-end">
+                                    <span id="pvScanFeedback" class="small text-muted fw-semibold">
+                                        Each scan verifies SKU and increments physical count (+1)
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
                 <h5>Products Audit Grid</h5>
                 <p class="text-muted fs-7">Select products to audit. System stock (Book Stock) will be compared to your physical stock inputs, calculating variances automatically.</p>
                 
@@ -139,10 +168,11 @@
             $('#listView').hide();
             $('#formView').show();
             $('#verificationForm')[0].reset();
-            $('#VerificationNumber').val("PV-" + Date.now().toString().slice(-6));
+            $('#VerificationNumber').val(window.generateDocumentNumber("PV"));
             $('#itemsTable tbody').empty();
             $('#WarehouseId').val('').trigger('change');
             addRow();
+            setTimeout(function () { $('#pvBarcodeInput').focus(); }, 120);
         }
 
         function hideForm() {
@@ -243,6 +273,106 @@
             var variance = physical - book;
             $row.find('.variance-input').val(variance);
         }
+
+        async function handlePhysicalBarcodeScan(code) {
+            var feedback = document.getElementById('pvScanFeedback');
+            var whId = Number($('#WarehouseId').val()) || null;
+            if (feedback) {
+                feedback.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-primary me-1"></i> Checking ' + ErpBarcode.escapeHtml(code) + '...';
+            }
+
+            var res = await ErpBarcode.lookupBarcode(code, whId);
+            var d = res.data || {};
+            if (!res.ok || !d.found) {
+                ErpBarcode.playBeep(false);
+                ErpBarcode.notify(d.message || res.message, 'error');
+                if (feedback) {
+                    feedback.innerHTML = '<span class="text-danger"><i class="fa-solid fa-circle-xmark me-1"></i>' + ErpBarcode.escapeHtml(d.message || res.message) + '</span>';
+                }
+                return;
+            }
+
+            var bookQty = (d.warehouseStock !== null && d.warehouseStock !== undefined) ? Number(d.warehouseStock) : Number(d.currentStock || 0);
+            if (!productsList.some(function (p) { return p.id == d.productId; })) {
+                productsList.push({
+                    id: d.productId,
+                    productCode: d.productCode,
+                    productName: d.productName,
+                    purchasePrice: d.purchasePrice,
+                    gstPercentage: d.gstPercentage,
+                    currentStock: bookQty
+                });
+            }
+
+            var existingRow = null;
+            $('#itemsTable tbody tr').each(function () {
+                if ($(this).find('.select2-row').val() == d.productId) {
+                    existingRow = $(this);
+                    return false;
+                }
+            });
+
+            window.__erpBarcodeScanningActive = true;
+            try {
+                var counted = 1;
+                if (existingRow) {
+                    counted = (parseFloat(existingRow.find('.physical-input').val()) || 0) + 1;
+                    existingRow.find('.physical-input').val(counted);
+                    calculateVariance(existingRow.find('.physical-input')[0]);
+                    existingRow.addClass('table-success');
+                    setTimeout(function () { existingRow.removeClass('table-success'); }, 650);
+                } else {
+                    var targetRow = null;
+                    $('#itemsTable tbody tr').each(function () {
+                        if (!$(this).find('.select2-row').val()) {
+                            targetRow = $(this);
+                            return false;
+                        }
+                    });
+                    if (!targetRow) {
+                        addRow();
+                        targetRow = $('#itemsTable tbody tr').last();
+                    }
+                    var $sel = targetRow.find('.select2-row');
+                    if ($sel.find('option[value="' + d.productId + '"]').length === 0) {
+                        $sel.append('<option value="' + d.productId + '">' + ErpBarcode.escapeHtml(d.productName + ' (' + d.productCode + ')') + '</option>');
+                    }
+                    $sel.val(String(d.productId)).trigger('change');
+                    targetRow.find('.book-input').val(bookQty);
+                    targetRow.find('.physical-input').val(1);
+                    calculateVariance(targetRow.find('.physical-input')[0]);
+                    targetRow.addClass('table-success');
+                    setTimeout(function () { targetRow.removeClass('table-success'); }, 650);
+                }
+                ErpBarcode.playBeep(true);
+                if (feedback) {
+                    feedback.innerHTML = '<span class="text-success"><i class="fa-solid fa-circle-check me-1"></i>Counted <strong>' + ErpBarcode.escapeHtml(d.productName) + '</strong>: Physical = ' + counted + ' (Book = ' + bookQty + ')</span>';
+                }
+            } finally {
+                setTimeout(function () { window.__erpBarcodeScanningActive = false; }, 140);
+            }
+        }
+
+        $(function () {
+            if (window.ErpBarcode && document.getElementById('pvBarcodeInput')) {
+                ErpBarcode.attachHardwareScanner({
+                    input: '#pvBarcodeInput',
+                    button: '#btnPvScanAdd',
+                    autoFocus: false,
+                    refocusDelayMs: 130,
+                    onScan: handlePhysicalBarcodeScan
+                });
+                var camBtn = document.getElementById('btnPvCameraScan');
+                if (camBtn) {
+                    camBtn.addEventListener('click', function () {
+                        ErpBarcode.openCameraModal({
+                            continuous: true,
+                            onScan: handlePhysicalBarcodeScan
+                        });
+                    });
+                }
+            }
+        });
 
         function saveVerification() {
             var items = [];

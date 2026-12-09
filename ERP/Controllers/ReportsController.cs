@@ -91,16 +91,23 @@ public class ReportsController : Controller
 
         ViewBag.ReportingMode = filter.Mode;
 
-        if (filter.Mode == "Simple")
+        try
         {
-            var simpleData = await _dashboardService.GetSimpleModeDashboardDataAsync(ct);
-            return View("SimpleDashboard", simpleData);
+            if (filter.Mode == "Simple")
+            {
+                var simpleData = await _dashboardService.GetSimpleModeDashboardDataAsync(ct);
+                return View("SimpleDashboard", simpleData);
+            }
+            else
+            {
+                var advancedData = await _dashboardService.GetAdvancedDashboardDataAsync(filter, ct);
+                ViewBag.Filter = filter;
+                return View("Dashboard", advancedData);
+            }
         }
-        else
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            var advancedData = await _dashboardService.GetAdvancedDashboardDataAsync(filter, ct);
-            ViewBag.Filter = filter;
-            return View("Dashboard", advancedData);
+            return new EmptyResult();
         }
     }
 

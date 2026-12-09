@@ -51,11 +51,9 @@ public class ReportDashboardService : IReportDashboardService
         var (fromDate, toDate) = ReportFilterHelper.ResolveDateRange(filter);
 
         // Sales metrics
-        var salesCards = await _salesReportService.GetSalesSummaryCardsAsync(filter, ct);
         var dailySales = await _salesReportService.GetDailySalesReportAsync(filter, ct);
 
         // Purchase metrics
-        var purchaseCards = await _purchaseReportService.GetPurchaseSummaryCardsAsync(filter, ct);
         var dailyPurchases = await _purchaseReportService.GetDailyPurchaseReportAsync(filter, ct);
 
         // Outstanding
@@ -63,9 +61,9 @@ public class ReportDashboardService : IReportDashboardService
         var suppOutstanding = await _accountsReportService.GetSupplierOutstandingAsync(filter, ct);
 
         // Inventory
-        var stockCards = await _inventoryReportService.GetInventorySummaryCardsAsync(filter, ct);
         var lowStock = await _inventoryReportService.GetLowStockReportAsync(filter, ct);
         var outStock = await _inventoryReportService.GetOutOfStockReportAsync(filter, ct);
+        var totalProducts = await _context.Products.AsNoTracking().CountAsync(p => p.IsActive && (ActiveCompanyId == null || p.CompanyId == ActiveCompanyId), ct);
 
         // Top 10 Products & Customers
         var topProducts = await _biService.GetTop10ProductsAsync(filter, ct);
@@ -114,7 +112,7 @@ public class ReportDashboardService : IReportDashboardService
             IsGrossProfitReliable = totalPurchase > 0 || totalSales > 0,
             TotalOutstandingReceivable = custOutstanding.Sum(x => x.NetOutstanding),
             TotalOutstandingPayable = suppOutstanding.Sum(x => x.NetOutstanding),
-            TotalProducts = lowStock.Count + outStock.Count + 10,
+            TotalProducts = totalProducts,
             LowStockCount = lowStock.Count,
             OutOfStockCount = outStock.Count,
             SalesTrend = salesTrend,

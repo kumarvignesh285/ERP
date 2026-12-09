@@ -22,10 +22,10 @@
                     <tr>
                         <th>Opportunity Name</th>
                         <th>Lead</th>
-                        <th>Expected Value</th>
+                        <th class="text-end">Expected Value</th>
                         <th>Close Date</th>
                         <th>Stage</th>
-                        <th class="text-center">Actions</th>
+                        <th class="text-center no-print">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -41,12 +41,12 @@
                             <tr id="row-@item.Id">
                                 <td class="fw-bold text-primary">@item.OpportunityName</td>
                                 <td class="fw-semibold text-dark">@(item.Lead?.LeadName)</td>
-                                <td class="fw-bold text-dark">₹@item.ExpectedRevenue.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@item.ExpectedRevenue.ToString("N2")</td>
                                 <td>@(item.CloseDate?.ToString("dd-MM-yyyy"))</td>
                                 <td>
                                     <span class="badge @stageClass fw-semibold">@item.Stage</span>
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center no-print text-nowrap">
                                     <button class="btn btn-sm btn-outline-danger" onclick="deleteOpp(@item.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                 </td>
                             </tr>

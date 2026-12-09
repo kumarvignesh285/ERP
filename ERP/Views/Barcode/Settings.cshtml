@@ -1,0 +1,140 @@
+@model BarcodeProductSettingsModel
+@{
+    ViewData["Title"] = "Barcode Settings";
+    var units = ViewBag.AvailableUnits as List<ERP.Models.Unit> ?? new List<ERP.Models.Unit>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="m-0 fw-bold text-primary"><i class="fa-solid fa-sliders me-2"></i>Company Barcode Settings</h4>
+        <p class="text-muted small m-0 mt-1">Configure company-wide barcode module policies, hardware &amp; camera scanning, POS integration, and defaults</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Settings/MasterSettings?tab=barcode-product" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-gear me-1"></i> Full Master Settings</a>
+        <a href="/Barcode/Dashboard" class="btn btn-outline-primary btn-sm"><i class="fa-solid fa-gauge me-1"></i> Dashboard</a>
+    </div>
+</div>
+
+<form method="post" asp-action="SaveSettings" asp-controller="Barcode">
+    @Html.AntiForgeryToken()
+    <input type="hidden" asp-for="ProductCodePrefix" />
+    <input type="hidden" asp-for="ProductCodePadding" />
+    <input type="hidden" asp-for="RequireProductImage" />
+    <input type="hidden" asp-for="WeighingScaleIntegration" />
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <div class="form-check form-switch d-flex justify-content-between align-items-center p-0 m-0">
+                            <label class="form-check-label fw-bold text-dark cursor-pointer" asp-for="EnableBarcodeModule">
+                                Enable Barcode Module
+                                <span class="d-block small fw-normal text-muted mt-1">Master toggle controlling barcode scanning, lookup, and printing for this company</span>
+                            </label>
+                            <input class="form-check-input ms-2 cursor-pointer" type="checkbox" asp-for="EnableBarcodeModule" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <div class="form-check form-switch d-flex justify-content-between align-items-center p-0 m-0">
+                            <label class="form-check-label fw-bold text-dark cursor-pointer" asp-for="AutoGenerateBarcode">
+                                Allow Automatic Barcode Generation
+                                <span class="d-block small fw-normal text-muted mt-1">Allow auto-generating internal Code 128 barcodes for new products and batches</span>
+                            </label>
+                            <input class="form-check-input ms-2 cursor-pointer" type="checkbox" asp-for="AutoGenerateBarcode" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <label class="form-label fw-bold text-dark mb-1" asp-for="DefaultBarcodeFormat">Default Barcode Format</label>
+                        <select class="form-select" asp-for="DefaultBarcodeFormat">
+                            <option value="Code 128">Code 128 (Internal / Universal)</option>
+                            <option value="EAN-13">EAN-13 (13-Digit Retail)</option>
+                            <option value="UPC-A">UPC-A (12-Digit Retail)</option>
+                            <option value="Code 39">Code 39 (Industrial)</option>
+                            <option value="QR Code">QR Code (2D Matrix)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <label class="form-label fw-bold text-dark mb-1" asp-for="BarcodePrefix">Internal Code 128 Prefix</label>
+                        <input type="text" class="form-control font-monospace" asp-for="BarcodePrefix" />
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <div class="form-check form-switch d-flex justify-content-between align-items-center p-0 m-0">
+                            <label class="form-check-label fw-bold text-dark cursor-pointer" asp-for="AllowMultipleBarcodes">
+                                Allow Multiple Barcodes Per Product
+                                <span class="d-block small fw-normal text-muted mt-1">Permit internal + vendor alternate barcodes per SKU</span>
+                            </label>
+                            <input class="form-check-input ms-2 cursor-pointer" type="checkbox" asp-for="AllowMultipleBarcodes" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <div class="form-check form-switch d-flex justify-content-between align-items-center p-0 m-0">
+                            <label class="form-check-label fw-bold text-dark cursor-pointer" asp-for="EnablePosBarcodeScanning">
+                                Enable Barcode Scanning in POS / Sales Billing
+                                <span class="d-block small fw-normal text-muted mt-1">Show always-ready scanner bar in Sales Invoice screen</span>
+                            </label>
+                            <input class="form-check-input ms-2 cursor-pointer" type="checkbox" asp-for="EnablePosBarcodeScanning" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <div class="form-check form-switch d-flex justify-content-between align-items-center p-0 m-0">
+                            <label class="form-check-label fw-bold text-dark cursor-pointer" asp-for="EnableCameraScanning">
+                                Enable Camera Scanning (ZXing Browser)
+                                <span class="d-block small fw-normal text-muted mt-1">Show camera scan trigger on POS, Purchase, Inventory, and Product forms</span>
+                            </label>
+                            <input class="form-check-input ms-2 cursor-pointer" type="checkbox" asp-for="EnableCameraScanning" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <div class="form-check form-switch d-flex justify-content-between align-items-center p-0 m-0">
+                            <label class="form-check-label fw-bold text-dark cursor-pointer" asp-for="AllowUnknownBarcodeRegistration">
+                                Allow Unknown Barcode Registration
+                                <span class="d-block small fw-normal text-muted mt-1">Allow authorized Purchase staff to link unknown manufacturer barcodes to existing products</span>
+                            </label>
+                            <input class="form-check-input ms-2 cursor-pointer" type="checkbox" asp-for="AllowUnknownBarcodeRegistration" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <label class="form-label fw-bold text-dark mb-1" asp-for="BarcodeLabelSize">Default Label Size</label>
+                        <select class="form-select" asp-for="BarcodeLabelSize">
+                            <option value="50x25mm">50 x 25 mm (Retail Standard)</option>
+                            <option value="38x25mm">38 x 25 mm (Small / Pharmacy)</option>
+                            <option value="100x50mm">100 x 50 mm (Carton Label)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 h-100">
+                        <label class="form-label fw-bold text-dark mb-1" asp-for="DefaultUnitOfMeasure">Default Unit of Measure</label>
+                        <select class="form-select" asp-for="DefaultUnitOfMeasure">
+                            @foreach (var u in units)
+                            {
+                                <option value="@(u.UnitSymbol ?? u.UnitName)">@u.UnitName (@u.UnitSymbol)</option>
+                            }
+                            @if (!units.Any(u => u.UnitSymbol == "PCS")) { <option value="PCS">Pieces (PCS)</option> }
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-footer bg-white py-3 d-flex justify-content-end">
+            <button type="submit" class="btn btn-primary px-4"><i class="fa-solid fa-save me-1"></i> Save Barcode Settings</button>
+        </div>
+    </div>
+</form>

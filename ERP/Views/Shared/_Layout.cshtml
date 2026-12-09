@@ -37,6 +37,9 @@
     <link rel="stylesheet" href="~/css/ai-chat.css" asp-append-version="true" />
 </head>
 <body>
+    <form id="__antiforgeryTokenForm" style="display:none;" aria-hidden="true">
+        @Html.AntiForgeryToken()
+    </form>
     @if (SignInManager.IsSignedIn(User))
     {
         var roleLabel = User.IsInRole("Super Admin") ? "Super Admin" :
@@ -280,43 +283,113 @@
     <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.7.12/dist/sweetalert2.all.min.js"></script>
     <script src="~/lib/chart.js/chart.umd.js"></script>
+    <script src="~/lib/zxing/zxing-browser.min.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/erp-print.js" asp-append-version="true"></script>
     <script src="~/js/erp-voucher.js" asp-append-version="true"></script>
+    <script src="~/js/erp-barcode.js" asp-append-version="true"></script>
     <script src="~/js/ai-chat.js" asp-append-version="true"></script>
 
     <script>
+        if (!window.parseCurrency) {
+            window.parseCurrency = function (val) {
+                if (val === null || val === undefined) return 0;
+                if (typeof val === 'number') return isNaN(val) ? 0 : val;
+                var cleaned = val.toString().replace(/[^0-9.-]+/g, '');
+                var parsed = parseFloat(cleaned);
+                return isNaN(parsed) ? 0 : parsed;
+            };
+        }
+        if (!window.formatCurrency) {
+            window.formatCurrency = function (val) {
+                var num = parseFloat(val) || 0;
+                return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+            };
+        }
+        if (!window.generateDocumentNumber) {
+            window.generateDocumentNumber = function (prefix) {
+                var now = new Date();
+                var ymd = now.getFullYear().toString().slice(-2) +
+                          String(now.getMonth() + 1).padStart(2, '0') +
+                          String(now.getDate()).padStart(2, '0');
+                var rnd = Math.floor(1000 + Math.random() * 9000);
+                return (prefix || 'DOC') + '-' + ymd + '-' + rnd;
+            };
+        }
+
         $(document).ready(function() {
+            if (window.$.fn && window.$.fn.dataTable) {
+                window.$.fn.dataTable.ext.errMode = 'console';
+            }
+
             // Apply beautiful DataTable defaults with dynamic S.No. (serial number) column prepended
             $('.datatable').each(function() {
                 var $table = $(this);
+                if ($.fn.DataTable.isDataTable(this)) {
+                    return; // Already initialized
+                }
+
+                // 1. Remove Razor-rendered empty state rows (with colspan) so DataTables handles empty state natively
+                $table.find('tbody tr').each(function() {
+                    if ($(this).find('td[colspan]').length > 0) {
+                        $(this).remove();
+                    }
+                });
                 
-                // 1. Add "S.No." column header
+                // 2. Add "S.No." column header if not present
                 $table.find('thead tr').each(function() {
-                    if ($(this).find('th:first').text() !== 'S.No.') {
+                    if ($(this).find('th:first').text().trim() !== 'S.No.') {
                         $(this).prepend('<th style="width: 60px;" class="text-center">S.No.</th>');
                     }
                 });
                 
-                // 2. Add empty cell in body rows so DataTables has a column to write into
+                // 3. Add empty cell in body rows so DataTables has a column to write into
                 $table.find('tbody tr').each(function() {
                     if (!$(this).find('td:first').hasClass('sno-cell')) {
                         $(this).prepend('<td class="text-center fw-semibold sno-cell"></td>');
                     }
                 });
 
-                // 3. Add empty cell in footer rows if any
+                // 4. Adjust footer rows if any so column count matches thead (resolves responsive null nodeName)
                 $table.find('tfoot tr').each(function() {
-                    if ($(this).find('th:first').text() !== '') {
-                        $(this).prepend('<th></th>');
+                    var $firstCell = $(this).find('th, td').first();
+                    if ($firstCell.length > 0) {
+                        var cs = parseInt($firstCell.attr('colspan') || '1', 10);
+                        if (cs > 1) {
+                            $firstCell.attr('colspan', cs + 1);
+                        } else if (!$firstCell.hasClass('sno-foot')) {
+                            var cellTag = $firstCell.prop('tagName').toLowerCase();
+                            $(this).prepend('<' + cellTag + ' class="sno-foot"></' + cellTag + '>');
+                        }
                     }
                 });
+
+                // Determine default ordering
+                var defaultOrder = [[1, 'asc']];
+                if ($table.attr('data-default-order')) {
+                    try {
+                        defaultOrder = JSON.parse($table.attr('data-default-order'));
+                    } catch(e) { }
+                } else {
+                    var customOrderTh = $table.find('thead th[data-order]');
+                    if (customOrderTh.length > 0) {
+                        var colIdx = customOrderTh.first().index();
+                        var dir = customOrderTh.first().attr('data-order') || 'asc';
+                        defaultOrder = [[colIdx, dir]];
+                    }
+                }
+                var totalCols = $table.find('thead tr:first th').length;
+                if (totalCols <= 1 || $table.hasClass('no-sort')) {
+                    defaultOrder = [];
+                }
 
                 // Initialize DataTable on this specific table element
                 var table = $table.DataTable({
                     responsive: true,
-                    lengthChange: false,
-                    dom: "<'dt-top-bar'<'dt-search-wrap'f><'dt-btn-wrap'B>>" +
+                    lengthChange: true,
+                    lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, "All"]],
+                    pageLength: 25,
+                    dom: "<'dt-top-bar'<'dt-search-wrap'f><'dt-length-wrap'l><'dt-btn-wrap'B>>" +
                          "<'row'<'col-12'tr>>" +
                          "<'dt-bottom-bar'<'dt-info-wrap'i><'dt-paging-wrap'p>>",
                     buttons: [
@@ -354,8 +427,10 @@
                     language: {
                         searchPlaceholder: "Search records...",
                         search: "",
+                        lengthMenu: "Show _MENU_ entries",
                         info: "Showing _START_ to _END_ of _TOTAL_ records",
                         infoEmpty: "No records found",
+                        emptyTable: "No records found",
                         paginate: {
                             previous: '<i class="fa-solid fa-chevron-left"></i>',
                             next: '<i class="fa-solid fa-chevron-right"></i>'
@@ -368,14 +443,14 @@
                             targets: 0
                         }
                     ],
-                    order: [[1, 'asc']]
+                    order: defaultOrder
                 });
 
-                // Keep the S.No column populated sequentially on draw
-                table.on('order.dt search.dt', function () {
-                    let i = 1;
-                    table.cells(null, 0, { search: 'applied', order: 'applied' }).every(function (cell) {
-                        this.data(i++);
+                // Keep the S.No column populated sequentially on draw with pagination offset
+                table.on('order.dt search.dt page.dt', function () {
+                    var info = table.page.info();
+                    table.column(0, { search: 'applied', order: 'applied', page: 'applied' }).nodes().each(function (cell, i) {
+                        cell.innerHTML = info.start + i + 1;
                     });
                 }).draw();
             });

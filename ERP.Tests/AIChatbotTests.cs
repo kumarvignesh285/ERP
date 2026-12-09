@@ -400,7 +400,7 @@ public class AIChatbotTests
 
         Assert.True(response.Success);
         Assert.Equal("GeneralHelp", response.Intent);
-        Assert.Contains("SmartERP Business Intelligence Assistant", response.Message);
+        Assert.Contains("VMR Qubrix Business Intelligence Assistant", response.Message);
         Assert.NotNull(response.SuggestedFollowUps);
         Assert.True(response.SuggestedFollowUps.Count > 0);
     }
@@ -484,7 +484,7 @@ public class AIChatbotTests
         var response = await chatService.ProcessMessageAsync(request, user);
 
         Assert.True(response.Success);
-        Assert.Contains("SmartERP", response.ProviderUsed);
+        Assert.Contains("VMR Qubrix", response.ProviderUsed);
         Assert.NotEmpty(response.Message);
     }
 

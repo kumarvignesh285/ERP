@@ -14,6 +14,8 @@ public class GoodsReceiptNote : BaseEntity, ICompanyOwned
     public int SupplierId { get; set; }
     public Supplier? Supplier { get; set; }
     public int? PurchaseOrderId { get; set; }
+    public int? WarehouseId { get; set; }
+    public Warehouse? Warehouse { get; set; }
     [MaxLength(50)]
     public string? ChalanNumber { get; set; }
     public DateTime? ChalanDate { get; set; }

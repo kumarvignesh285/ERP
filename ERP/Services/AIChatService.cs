@@ -52,7 +52,7 @@ public class AIChatService : IAIChatService
             if (user == null || user.Identity?.IsAuthenticated != true)
             {
                 response.Success = false;
-                response.ErrorMessage = "Authentication required. Please sign in to access the SmartERP AI Assistant.";
+                response.ErrorMessage = "Authentication required. Please sign in to access the VMR Qubrix AI Assistant.";
                 response.NaturalLanguageAnswer = "You must be signed in to access company reports and business intelligence.";
                 return response;
             }

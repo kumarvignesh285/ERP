@@ -117,6 +117,10 @@
                             <i class="fa-solid @card.Icon text-@card.ColorClass fs-6"></i>
                         </div>
                         <h4 class="fw-bold text-@card.ColorClass m-0">@card.Value</h4>
+                        @if (!string.IsNullOrEmpty(card.Subtitle))
+                        {
+                            <span class="text-muted fs-9">@card.Subtitle</span>
+                        }
                     </div>
                 </div>
             </div>

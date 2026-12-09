@@ -53,7 +53,7 @@
                             <th>Challan No</th>
                             <th>Date</th>
                             <th>Customer</th>
-                            <th>Grand Total</th>
+                            <th class="text-end">Grand Total</th>
                             <th>Status</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
@@ -65,7 +65,7 @@
                                 <td class="fw-bold text-primary">@c.ChallanNumber</td>
                                 <td>@c.ChallanDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@c.Customer?.CustomerName</td>
-                                <td class="fw-bold text-dark">₹@c.GrandTotal.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@c.GrandTotal.ToString("N2")</td>
                                 @{
                                     var statusBadgeClass = c.Status switch
                                     {
@@ -77,7 +77,7 @@
                                     };
                                 }
                                 <td><span class="badge @statusBadgeClass">@c.Status</span></td>
-                                <td class="text-center no-print">
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
                                         <button class="btn btn-sm btn-outline-danger" onclick="deleteChallan(@c.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                     </div>
@@ -105,7 +105,7 @@
                 <input type="hidden" asp-for="Form!.Id" id="Id" value="0" />
                 
                 <div class="row g-3 mb-4">
-                    <div class="col-12 col-sm-6 col-md-3">
+                    <div class="col-12 col-sm-6 col-md-2">
                         <label asp-for="Form!.ChallanNumber" class="form-label fw-semibold text-dark">Challan Number <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-hashtag text-muted"></i></span>
@@ -113,7 +113,7 @@
                         </div>
                         <span asp-validation-for="Form!.ChallanNumber" class="text-danger small mt-1 d-block"></span>
                     </div>
-                    <div class="col-12 col-sm-6 col-md-3">
+                    <div class="col-12 col-sm-6 col-md-2">
                         <label asp-for="Form!.ChallanDate" class="form-label fw-semibold text-dark">Challan Date <span class="text-danger">*</span></label>
                         <div class="input-group">
                             <span class="input-group-text bg-light border-end-0"><i class="fa-regular fa-calendar text-muted"></i></span>
@@ -123,7 +123,7 @@
                     </div>
                     <div class="col-12 col-sm-6 col-md-3">
                         <label asp-for="Form!.CustomerId" class="form-label fw-semibold text-dark">Customer <span class="text-danger">*</span></label>
-                        <select asp-for="Form!.CustomerId" id="CustomerId" class="form-select select2" required>
+                        <select asp-for="Form!.CustomerId" id="CustomerId" class="form-select select2" onchange="onCustomerSelect(this)" required>
                             <option value="">Select Customer</option>
                             @foreach (var c in Model.Customers)
                             {
@@ -133,10 +133,24 @@
                         <span asp-validation-for="Form!.CustomerId" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-3">
+                        <label asp-for="Form!.SalesOrderId" class="form-label fw-semibold text-dark">Original Sales Order</label>
+                        <select asp-for="Form!.SalesOrderId" id="SalesOrderId" class="form-select select2" onchange="onOrderSelect(this)">
+                            <option value="">Select Sales Order (Optional)</option>
+                            @if (Model.Orders != null)
+                            {
+                                foreach (var o in Model.Orders)
+                                {
+                                    <option value="@o.Id" data-customer-id="@o.CustomerId">@o.OrderNumber (@o.OrderDate.ToString("dd-MM-yyyy"))</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.SalesOrderId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-2">
                         <label asp-for="Form!.Status" class="form-label fw-semibold text-dark">Status <span class="text-danger">*</span></label>
                         <select asp-for="Form!.Status" id="Status" class="form-select" required>
                             <option value="Pending">Pending</option>
-                            <option value="Dispatched">Dispatched</option>
+                            <option value="Dispatched" selected>Dispatched</option>
                             <option value="Delivered">Delivered</option>
                             <option value="Cancelled">Cancelled</option>
                         </select>
@@ -226,7 +240,7 @@
             $('#listView').hide();
             $('#formView').show();
             $('#challanForm')[0].reset();
-            $('#ChallanNumber').val("DC-" + Date.now().toString().slice(-6));
+            $('#ChallanNumber').val(window.generateDocumentNumber("DC"));
             $('#itemsTable tbody').empty();
             $('#CustomerId').val('').trigger('change');
             $('#Status').val('Pending');
@@ -434,9 +448,10 @@
                 challanNumber: $('#ChallanNumber').val(),
                 challanDate: $('#ChallanDate').val(),
                 customerId: parseInt(customerId),
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
+                salesOrderId: parseInt($('#SalesOrderId').val()) || null,
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
                 status: $('#Status').val(),
                 items: items,
                 withGST: $('#WithGST').is(':checked')
@@ -474,6 +489,49 @@
                 id: id,
                 rowElement: '#row-' + id,
                 message: 'Do you want to delete this delivery challan?'
+            });
+        }
+
+        function onCustomerSelect(select) {
+            var customerId = $(select).val();
+            var $orderSelect = $('#SalesOrderId');
+            $orderSelect.empty().append('<option value="">Select Sales Order (Optional)</option>');
+            if (!customerId) return;
+
+            $.get('/Sales/GetOrdersByCustomer/' + customerId, function(orders) {
+                if (orders && orders.length > 0) {
+                    orders.forEach(function(o) {
+                        $orderSelect.append(`<option value="${o.id}">${o.orderNumber} (${o.orderDate}) - Total: ₹${o.grandTotal.toFixed(2)} [${o.status}]</option>`);
+                    });
+                }
+                $orderSelect.trigger('change.select2');
+            });
+        }
+
+        function onOrderSelect(select) {
+            var orderId = $(select).val();
+            if (!orderId) return;
+
+            $.get('/Sales/GetOrderPendingItemsForDelivery/' + orderId, function(items) {
+                if (!items || items.length === 0) return;
+                $('#itemsTable tbody').empty();
+                var hasGst = false;
+                items.forEach(function(item) {
+                    if (item.pendingQuantity > 0) {
+                        if (item.taxPercentage > 0) hasGst = true;
+                        addRow({
+                            productId: item.productId,
+                            quantity: item.pendingQuantity,
+                            rate: item.rate,
+                            taxPercentage: item.taxPercentage
+                        });
+                    }
+                });
+                if (hasGst) {
+                    $('#WithGST').prop('checked', true);
+                    $('.gst-column').show();
+                }
+                calculateTotals();
             });
         }
     </script>

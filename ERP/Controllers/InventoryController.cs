@@ -55,15 +55,16 @@ public class InventoryController : Controller
     public async Task<IActionResult> StockOpening()
     {
         var list = await _inventoryService.GetProductsForOpeningStockAsync();
+        ViewBag.Warehouses = await _masterService.GetWarehousesAsync();
         return View(list);
     }
 
     [HttpPost("SaveStockOpening")]
-    public async Task<IActionResult> SaveStockOpening(int productId, decimal quantity)
+    public async Task<IActionResult> SaveStockOpening(int productId, decimal quantity, int? warehouseId)
     {
         try
         {
-            await _inventoryService.UpdateOpeningStockAsync(productId, quantity);
+            await _inventoryService.UpdateOpeningStockAsync(productId, quantity, warehouseId);
             if (Request.Headers["X-Requested-With"] == "XMLHttpRequest")
                 return Json(ApiResponse.Ok("Opening Stock updated successfully."));
             TempData["Success"] = "Opening Stock updated successfully.";

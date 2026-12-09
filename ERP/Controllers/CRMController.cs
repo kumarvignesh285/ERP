@@ -12,10 +12,12 @@ namespace ERP.Controllers;
 public class CRMController : Controller
 {
     private readonly ICRMService _crmService;
+    private readonly IMasterService _masterService;
 
-    public CRMController(ICRMService crmService)
+    public CRMController(ICRMService crmService, IMasterService masterService)
     {
         _crmService = crmService;
+        _masterService = masterService;
     }
 
     private bool IsAjaxRequest() =>
@@ -36,7 +38,12 @@ public class CRMController : Controller
     public async Task<IActionResult> Leads()
     {
         var list = await _crmService.GetLeadsAsync();
-        return View(new LeadsPageViewModel { Leads = list });
+        var employees = await _masterService.GetEmployeesAsync();
+        return View(new LeadsPageViewModel 
+        { 
+            Leads = list,
+            Employees = employees
+        });
     }
 
     [HttpPost("SaveLead")]

@@ -30,7 +30,6 @@ public static class DbInitializer
                 FullName = "Administrator",
                 Mobile = "9876543210",
                 EmailConfirmed = true,
-                ClearTextPassword = "Admin@123",
                 CompanyId = null,
                 IsActive = true,
                 CreatedAt = DateTime.Now
@@ -43,10 +42,6 @@ public static class DbInitializer
         }
         else
         {
-            if (string.IsNullOrEmpty(adminUser.ClearTextPassword))
-            {
-                adminUser.ClearTextPassword = "Admin@123";
-            }
             adminUser.IsActive = true;
             adminUser.CompanyId = null;
             await userManager.UpdateAsync(adminUser);
@@ -70,7 +65,7 @@ public static class DbInitializer
                 // Purchase
                 "Purchase Order", "Goods Receipt Note", "Purchase Invoice", "Purchase Return",
                 // Inventory
-                "Stock Opening", "Stock Transfer", "Stock Adjustment", "Physical Stock",
+                "Stock Opening", "Stock Transfer", "Stock Adjustment", "Physical Stock", "Barcode Management",
                 // Accounts
                 "Receipt Voucher", "Payment Voucher", "Contra Voucher", "Journal Voucher", "Debit Note", "Credit Note", "Cash Book", "Bank Book",
                 // CRM

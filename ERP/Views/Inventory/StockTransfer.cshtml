@@ -1,6 +1,8 @@
 @model InventoryPageViewModel<StockTransfer>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
 @{
     ViewData["Title"] = "Stock Transfer";
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
 }
 
 @Html.AntiForgeryToken()
@@ -141,6 +143,31 @@
 
                 <hr class="my-4" />
 
+                @if (barcodeSettings.EnableBarcodeModule)
+                {
+                    <div class="card border border-info-subtle bg-info-subtle bg-opacity-10 rounded-3 mb-3">
+                        <div class="card-body py-2 px-3">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-7 col-lg-6">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-dark text-white"><i class="fa-solid fa-barcode me-1"></i> Scan Transfer Item</span>
+                                        <input type="text" id="transferBarcodeInput" class="form-control font-monospace fw-bold"
+                                               placeholder="Scan item barcode to add to transfer (F2)..." autocomplete="off" />
+                                        <button type="button" class="btn btn-primary" id="btnTransferScanAdd"><i class="fa-solid fa-plus me-1"></i> Add</button>
+                                        @if (barcodeSettings.EnableCameraScanning)
+                                        {
+                                            <button type="button" class="btn btn-outline-dark" id="btnTransferCameraScan" title="Camera Scan"><i class="fa-solid fa-camera"></i></button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-5 col-lg-6 text-md-end">
+                                    <span id="transferScanFeedback" class="small text-muted fw-semibold">Scan items to transfer &amp; auto-increment quantity</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="m-0 fw-bold text-dark"><i class="fa-solid fa-boxes-stacked me-2 text-primary"></i> Stock Line Items</h5>
                     <button type="button" class="btn btn-add-line-item shadow-xs" onclick="addRow()"><i class="fa-solid fa-plus"></i> Add Line Item</button>
@@ -200,10 +227,11 @@
             $('#listView').hide();
             $('#formView').show();
             $('#transferForm')[0].reset();
-            $('#TransferNumber').val("TR-" + Date.now().toString().slice(-6));
+            $('#TransferNumber').val(window.generateDocumentNumber("TR"));
             $('#itemsTable tbody').empty();
             $('#FromWarehouseId, #ToWarehouseId').val('').trigger('change');
             addRow();
+            setTimeout(function () { $('#transferBarcodeInput').focus(); }, 120);
         }
 
         function hideForm() {
@@ -259,6 +287,21 @@
         function removeRow(btn) {
             $(btn).closest('tr').remove();
         }
+
+        $(function () {
+            if (window.ErpBarcode && document.getElementById('transferBarcodeInput')) {
+                ErpBarcode.attachVoucherScanner({
+                    mode: 'purchase',
+                    input: '#transferBarcodeInput',
+                    button: '#btnTransferScanAdd',
+                    cameraButton: '#btnTransferCameraScan',
+                    feedback: '#transferScanFeedback',
+                    allowUnknownRegistration: false,
+                    getProductsList: function () { return productsList; },
+                    addRowFn: addRow
+                });
+            }
+        });
 
         function saveTransfer() {
             var items = [];

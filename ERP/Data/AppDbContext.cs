@@ -25,6 +25,8 @@ public class AppDbContext : IdentityDbContext<AppUser>
     public DbSet<Brand> Brands { get; set; } = null!;
     public DbSet<Unit> Units { get; set; } = null!;
     public DbSet<Warehouse> Warehouses { get; set; } = null!;
+    public DbSet<Department> Departments { get; set; } = null!;
+    public DbSet<Designation> Designations { get; set; } = null!;
     public DbSet<Employee> Employees { get; set; } = null!;
     public DbSet<AccountGroup> AccountGroups { get; set; } = null!;
     public DbSet<Ledger> Ledgers { get; set; } = null!;
@@ -32,6 +34,7 @@ public class AppDbContext : IdentityDbContext<AppUser>
     public DbSet<Tax> Taxes { get; set; } = null!;
     public DbSet<PaymentMode> PaymentModes { get; set; } = null!;
     public DbSet<Product> Products { get; set; } = null!;
+    public DbSet<ProductBarcode> ProductBarcodes { get; set; } = null!;
 
     // Sales
     public DbSet<SalesQuotation> SalesQuotations { get; set; } = null!;
@@ -83,6 +86,19 @@ public class AppDbContext : IdentityDbContext<AppUser>
     public DbSet<LoginHistory> LoginHistories { get; set; } = null!;
     public DbSet<UserActivityLog> UserActivityLogs { get; set; } = null!;
     public DbSet<AuditLog> AuditLogs { get; set; } = null!;
+
+    // Master Settings & Branches
+    public DbSet<Branch> Branches { get; set; } = null!;
+    public DbSet<SystemSetting> SystemSettings { get; set; } = null!;
+    public DbSet<CompanySetting> CompanySettings { get; set; } = null!;
+    public DbSet<BranchSetting> BranchSettings { get; set; } = null!;
+    public DbSet<SettingsAuditLog> SettingsAuditLogs { get; set; } = null!;
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        base.ConfigureConventions(configurationBuilder);
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 4);
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -182,6 +198,18 @@ public class AppDbContext : IdentityDbContext<AppUser>
 
         // Frequently queried tenant-aware composite indexes
         builder.Entity<Product>().HasIndex(x => new { x.CompanyId, x.ProductCode });
+
+        builder.Entity<ProductBarcode>(entity =>
+        {
+            entity.HasIndex(x => new { x.CompanyId, x.BarcodeValue }).IsUnique();
+            entity.HasIndex(x => new { x.CompanyId, x.ProductId });
+            entity.HasIndex(x => new { x.CompanyId, x.BarcodeValue, x.IsActive });
+
+            entity.HasOne(x => x.Product)
+                  .WithMany(p => p.Barcodes)
+                  .HasForeignKey(x => x.ProductId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
         builder.Entity<Customer>().HasIndex(x => new { x.CompanyId, x.CustomerCode });
         builder.Entity<Supplier>().HasIndex(x => new { x.CompanyId, x.SupplierCode });
         builder.Entity<SalesInvoice>().HasIndex(x => new { x.CompanyId, x.InvoiceNumber });
@@ -202,6 +230,23 @@ public class AppDbContext : IdentityDbContext<AppUser>
                 method?.Invoke(this, new object[] { builder });
             }
         }
+
+        builder.Entity<Company>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.Id == ActiveTenantId);
+
+        // Global Query Filters for Child/Detail Line Item Entities (Scoped via Parent Navigation)
+        builder.Entity<SalesInvoiceItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.SalesInvoice!.CompanyId == ActiveTenantId);
+        builder.Entity<SalesOrderItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.SalesOrder!.CompanyId == ActiveTenantId);
+        builder.Entity<SalesQuotationItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.SalesQuotation!.CompanyId == ActiveTenantId);
+        builder.Entity<DeliveryChallanItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.DeliveryChallan!.CompanyId == ActiveTenantId);
+        builder.Entity<SalesReturnItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.SalesReturn!.CompanyId == ActiveTenantId);
+        builder.Entity<PurchaseOrderItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.PurchaseOrder!.CompanyId == ActiveTenantId);
+        builder.Entity<GoodsReceiptNoteItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.GoodsReceiptNote!.CompanyId == ActiveTenantId);
+        builder.Entity<PurchaseInvoiceItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.PurchaseInvoice!.CompanyId == ActiveTenantId);
+        builder.Entity<PurchaseReturnItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.PurchaseReturn!.CompanyId == ActiveTenantId);
+        builder.Entity<StockTransferItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.StockTransfer!.CompanyId == ActiveTenantId);
+        builder.Entity<StockAdjustmentItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.StockAdjustment!.CompanyId == ActiveTenantId);
+        builder.Entity<PhysicalStockVerificationItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.PhysicalStockVerification!.CompanyId == ActiveTenantId);
+        builder.Entity<VoucherItem>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.Voucher!.CompanyId == ActiveTenantId);
 
         builder.Entity<Notification>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.CompanyId == null || e.CompanyId == ActiveTenantId);
         builder.Entity<ScreenPermission>().HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.CompanyId == null || e.CompanyId == ActiveTenantId);
@@ -232,6 +277,47 @@ public class AppDbContext : IdentityDbContext<AppUser>
             entity.HasIndex(e => e.EntityName);
             entity.HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.CompanyId == ActiveTenantId);
         });
+
+        // Master Settings Configurations
+        builder.Entity<Branch>(entity =>
+        {
+            entity.HasIndex(e => new { e.CompanyId, e.BranchCode }).IsUnique();
+            entity.HasIndex(e => e.WarehouseId);
+            entity.HasOne(e => e.Warehouse)
+                  .WithMany()
+                  .HasForeignKey(e => e.WarehouseId)
+                  .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<SystemSetting>(entity =>
+        {
+            entity.HasIndex(e => e.SettingKey).IsUnique();
+            entity.HasIndex(e => e.Category);
+        });
+
+        builder.Entity<CompanySetting>(entity =>
+        {
+            entity.HasIndex(e => new { e.CompanyId, e.SettingKey }).IsUnique();
+            entity.HasIndex(e => new { e.CompanyId, e.Category });
+        });
+
+        builder.Entity<BranchSetting>(entity =>
+        {
+            entity.HasIndex(e => new { e.BranchId, e.SettingKey }).IsUnique();
+            entity.HasIndex(e => new { e.CompanyId, e.BranchId });
+            entity.HasOne(e => e.Branch)
+                  .WithMany()
+                  .HasForeignKey(e => e.BranchId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<SettingsAuditLog>(entity =>
+        {
+            entity.HasIndex(e => new { e.CompanyId, e.Timestamp });
+            entity.HasIndex(e => e.SettingKey);
+            entity.HasIndex(e => e.Category);
+            entity.HasQueryFilter(e => (IsSuperAdmin && ActiveTenantId == 0) || e.CompanyId == null || e.CompanyId == ActiveTenantId);
+        });
     }
 
     private void ConfigureCompanyFilter<TEntity>(ModelBuilder builder) where TEntity : class, ICompanyOwned
@@ -260,8 +346,11 @@ public class AppDbContext : IdentityDbContext<AppUser>
             {
                 if (entry.State == EntityState.Added)
                 {
-                    // Unconditionally force server-resolved CompanyId to prevent spoofing
-                    entry.Entity.CompanyId = currentCompanyId.Value;
+                    // Force server-resolved CompanyId for non-superadmin to prevent spoofing
+                    if (!IsSuperAdmin || entry.Entity.CompanyId == 0)
+                    {
+                        entry.Entity.CompanyId = currentCompanyId.Value;
+                    }
                 }
                 else if (entry.State == EntityState.Modified)
                 {
@@ -286,6 +375,34 @@ public class AppDbContext : IdentityDbContext<AppUser>
                         {
                             throw new UnauthorizedAccessException("Tenant security violation: You do not have permission to delete records belonging to another company.");
                         }
+                    }
+                }
+            }
+
+            foreach (var entry in ChangeTracker.Entries<Company>())
+            {
+                if (entry.State == EntityState.Added)
+                {
+                    if (!IsSuperAdmin)
+                    {
+                        throw new UnauthorizedAccessException("Tenant security violation: Only Super Admin can register new companies.");
+                    }
+                }
+                else if (entry.State == EntityState.Modified)
+                {
+                    if (!IsSuperAdmin)
+                    {
+                        if (entry.Entity.Id != currentCompanyId.Value)
+                        {
+                            throw new UnauthorizedAccessException("Tenant security violation: You do not have permission to modify another company's profile.");
+                        }
+                    }
+                }
+                else if (entry.State == EntityState.Deleted)
+                {
+                    if (!IsSuperAdmin)
+                    {
+                        throw new UnauthorizedAccessException("Tenant security violation: Only Super Admin can delete companies.");
                     }
                 }
             }

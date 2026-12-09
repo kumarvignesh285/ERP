@@ -170,7 +170,7 @@
             $('#listView').hide();
             $('#formView').show();
             $('#voucherForm')[0].reset();
-            $('#VoucherNumber').val("CRN-" + Date.now().toString().slice(-6));
+            $('#VoucherNumber').val(window.generateDocumentNumber("CRN"));
             $('#itemsTable tbody').empty();
             addRow();
             addRow();
@@ -276,8 +276,8 @@
                 if (db > 0) totalAmount += db;
             });
 
-            var dbTotal = parseFloat($('#lblTotalDebit').text().replace('₹', '')) || 0;
-            var crTotal = parseFloat($('#lblTotalCredit').text().replace('₹', '')) || 0;
+            var dbTotal = window.parseCurrency($('#lblTotalDebit').text());
+            var crTotal = window.parseCurrency($('#lblTotalCredit').text());
 
             if (!isValid || items.length === 0) {
                 ErpApp.notify('Please select ledger accounts and enter amounts for all rows.', 'warning', 'Validation Error');

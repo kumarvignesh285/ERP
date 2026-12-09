@@ -330,33 +330,77 @@ public class AccountsReportService : IAccountsReportService
         var from = fromDate.Date;
         var to = toDate.Date.AddDays(1).AddTicks(-1);
 
-        var query = _context.VoucherItems.AsNoTracking()
-            .Include(vi => vi.Voucher)
-            .Include(vi => vi.Ledger)
-            .Where(vi => vi.Voucher != null && vi.Voucher.IsActive && vi.Ledger != null &&
-                        (vi.Ledger.LedgerName.Contains("Cash") || (vi.Ledger.AccountGroup != null && vi.Ledger.AccountGroup.GroupName.Contains("Cash"))) &&
-                        vi.Voucher.VoucherDate >= from && vi.Voucher.VoucherDate <= to);
+        var cashLedgersQuery = _context.Ledgers.AsNoTracking()
+            .Include(l => l.AccountGroup)
+            .Where(l => l.IsActive && (l.LedgerName.Contains("Cash") || (l.AccountGroup != null && l.AccountGroup.GroupName.Contains("Cash"))));
 
         if (ActiveCompanyId.HasValue && ActiveCompanyId.Value > 0)
-            query = query.Where(vi => vi.Voucher!.CompanyId == ActiveCompanyId.Value);
+            cashLedgersQuery = cashLedgersQuery.Where(l => l.CompanyId == ActiveCompanyId.Value);
 
-        var items = await query.OrderBy(vi => vi.Voucher!.VoucherDate).ThenBy(vi => vi.Id).ToListAsync(ct);
+        var cashLedgers = await cashLedgersQuery.ToListAsync(ct);
+        var cashLedgerIds = cashLedgers.Select(l => l.Id).ToHashSet();
+
+        decimal initialBal = cashLedgers.Sum(l => l.BalanceType == "Dr" ? l.OpeningBalance : -l.OpeningBalance);
+
+        var priorQuery = _context.VoucherItems.AsNoTracking()
+            .Include(vi => vi.Voucher)
+            .Where(vi => vi.Voucher != null && vi.Voucher.IsActive && cashLedgerIds.Contains(vi.LedgerId) && vi.Voucher.VoucherDate < from);
+
+        if (ActiveCompanyId.HasValue && ActiveCompanyId.Value > 0)
+            priorQuery = priorQuery.Where(vi => vi.Voucher!.CompanyId == ActiveCompanyId.Value);
+
+        var priorItems = await priorQuery.ToListAsync(ct);
+        decimal priorMovements = priorItems.Sum(vi => vi.DebitAmount - vi.CreditAmount);
+        decimal running = initialBal + priorMovements;
+
+        var vouchersQuery = _context.Vouchers.AsNoTracking()
+            .Include(v => v.Items)
+                .ThenInclude(i => i.Ledger)
+            .Where(v => v.IsActive && v.VoucherDate >= from && v.VoucherDate <= to &&
+                        v.Items.Any(i => cashLedgerIds.Contains(i.LedgerId)));
+
+        if (ActiveCompanyId.HasValue && ActiveCompanyId.Value > 0)
+            vouchersQuery = vouchersQuery.Where(v => v.CompanyId == ActiveCompanyId.Value);
+
+        var vouchers = await vouchersQuery.OrderBy(v => v.VoucherDate).ThenBy(v => v.Id).ToListAsync(ct);
 
         var result = new List<CashBankBookRowDto>();
-        decimal running = 0m;
 
-        foreach (var item in items)
+        foreach (var v in vouchers)
         {
-            running += (item.DebitAmount - item.CreditAmount);
+            var cashItems = v.Items.Where(i => cashLedgerIds.Contains(i.LedgerId)).ToList();
+            var debit = cashItems.Sum(i => i.DebitAmount);
+            var credit = cashItems.Sum(i => i.CreditAmount);
+
+            var counterItems = v.Items.Where(i => !cashLedgerIds.Contains(i.LedgerId)).ToList();
+            string counterLedgerName;
+            if (counterItems.Any())
+            {
+                counterLedgerName = string.Join(", ", counterItems
+                    .Select(c => c.Ledger?.LedgerName)
+                    .Where(n => !string.IsNullOrEmpty(n))
+                    .Distinct());
+            }
+            else
+            {
+                counterLedgerName = string.Join(", ", cashItems.Select(c => c.Ledger?.LedgerName).Distinct());
+            }
+
+            if (string.IsNullOrWhiteSpace(counterLedgerName))
+            {
+                counterLedgerName = v.Narration ?? "Cash Transaction";
+            }
+
+            running += (debit - credit);
             result.Add(new CashBankBookRowDto
             {
-                Date = item.Voucher!.VoucherDate,
-                VoucherNumber = item.Voucher.VoucherNumber,
-                VoucherType = item.Voucher.VoucherType,
-                LedgerName = item.Ledger?.LedgerName ?? "Cash",
-                Narration = item.Particulars ?? item.Voucher.Narration,
-                Receipts = item.DebitAmount,
-                Payments = item.CreditAmount,
+                Date = v.VoucherDate,
+                VoucherNumber = v.VoucherNumber,
+                VoucherType = v.VoucherType,
+                LedgerName = counterLedgerName,
+                Narration = v.Narration,
+                Receipts = debit,
+                Payments = credit,
                 ClosingBalance = running
             });
         }
@@ -369,36 +413,80 @@ public class AccountsReportService : IAccountsReportService
         var from = fromDate.Date;
         var to = toDate.Date.AddDays(1).AddTicks(-1);
 
-        var query = _context.VoucherItems.AsNoTracking()
-            .Include(vi => vi.Voucher)
-            .Include(vi => vi.Ledger)
-            .Where(vi => vi.Voucher != null && vi.Voucher.IsActive && vi.Ledger != null &&
-                        (vi.Ledger.LedgerName.Contains("Bank") || (vi.Ledger.AccountGroup != null && vi.Ledger.AccountGroup.GroupName.Contains("Bank"))) &&
-                        vi.Voucher.VoucherDate >= from && vi.Voucher.VoucherDate <= to);
+        var query = _context.Ledgers.AsNoTracking()
+            .Include(l => l.AccountGroup)
+            .Where(l => l.IsActive && (l.LedgerName.Contains("Bank") || (l.AccountGroup != null && l.AccountGroup.GroupName.Contains("Bank"))));
 
         if (ActiveCompanyId.HasValue && ActiveCompanyId.Value > 0)
-            query = query.Where(vi => vi.Voucher!.CompanyId == ActiveCompanyId.Value);
+            query = query.Where(l => l.CompanyId == ActiveCompanyId.Value);
 
         if (bankLedgerId.HasValue && bankLedgerId.Value > 0)
-            query = query.Where(vi => vi.LedgerId == bankLedgerId.Value);
+            query = query.Where(l => l.Id == bankLedgerId.Value);
 
-        var items = await query.OrderBy(vi => vi.Voucher!.VoucherDate).ThenBy(vi => vi.Id).ToListAsync(ct);
+        var bankLedgers = await query.ToListAsync(ct);
+        var bankLedgerIds = bankLedgers.Select(l => l.Id).ToHashSet();
+
+        decimal initialBal = bankLedgers.Sum(l => l.BalanceType == "Dr" ? l.OpeningBalance : -l.OpeningBalance);
+
+        var priorQuery = _context.VoucherItems.AsNoTracking()
+            .Include(vi => vi.Voucher)
+            .Where(vi => vi.Voucher != null && vi.Voucher.IsActive && bankLedgerIds.Contains(vi.LedgerId) && vi.Voucher.VoucherDate < from);
+
+        if (ActiveCompanyId.HasValue && ActiveCompanyId.Value > 0)
+            priorQuery = priorQuery.Where(vi => vi.Voucher!.CompanyId == ActiveCompanyId.Value);
+
+        var priorItems = await priorQuery.ToListAsync(ct);
+        decimal priorMovements = priorItems.Sum(vi => vi.DebitAmount - vi.CreditAmount);
+        decimal running = initialBal + priorMovements;
+
+        var vouchersQuery = _context.Vouchers.AsNoTracking()
+            .Include(v => v.Items)
+                .ThenInclude(i => i.Ledger)
+            .Where(v => v.IsActive && v.VoucherDate >= from && v.VoucherDate <= to &&
+                        v.Items.Any(i => bankLedgerIds.Contains(i.LedgerId)));
+
+        if (ActiveCompanyId.HasValue && ActiveCompanyId.Value > 0)
+            vouchersQuery = vouchersQuery.Where(v => v.CompanyId == ActiveCompanyId.Value);
+
+        var vouchers = await vouchersQuery.OrderBy(v => v.VoucherDate).ThenBy(v => v.Id).ToListAsync(ct);
 
         var result = new List<CashBankBookRowDto>();
-        decimal running = 0m;
 
-        foreach (var item in items)
+        foreach (var v in vouchers)
         {
-            running += (item.DebitAmount - item.CreditAmount);
+            var bankItems = v.Items.Where(i => bankLedgerIds.Contains(i.LedgerId)).ToList();
+            var debit = bankItems.Sum(i => i.DebitAmount);
+            var credit = bankItems.Sum(i => i.CreditAmount);
+
+            var counterItems = v.Items.Where(i => !bankLedgerIds.Contains(i.LedgerId)).ToList();
+            string counterLedgerName;
+            if (counterItems.Any())
+            {
+                counterLedgerName = string.Join(", ", counterItems
+                    .Select(c => c.Ledger?.LedgerName)
+                    .Where(n => !string.IsNullOrEmpty(n))
+                    .Distinct());
+            }
+            else
+            {
+                counterLedgerName = string.Join(", ", bankItems.Select(c => c.Ledger?.LedgerName).Distinct());
+            }
+
+            if (string.IsNullOrWhiteSpace(counterLedgerName))
+            {
+                counterLedgerName = v.Narration ?? "Bank Transaction";
+            }
+
+            running += (debit - credit);
             result.Add(new CashBankBookRowDto
             {
-                Date = item.Voucher!.VoucherDate,
-                VoucherNumber = item.Voucher.VoucherNumber,
-                VoucherType = item.Voucher.VoucherType,
-                LedgerName = item.Ledger?.LedgerName ?? "Bank",
-                Narration = item.Particulars ?? item.Voucher.Narration,
-                Receipts = item.DebitAmount,
-                Payments = item.CreditAmount,
+                Date = v.VoucherDate,
+                VoucherNumber = v.VoucherNumber,
+                VoucherType = v.VoucherType,
+                LedgerName = counterLedgerName,
+                Narration = v.Narration,
+                Receipts = debit,
+                Payments = credit,
                 ClosingBalance = running
             });
         }

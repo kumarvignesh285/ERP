@@ -486,13 +486,25 @@ public class SalesReportService : ISalesReportService
     {
         var query = GetBaseSalesQuery(filter);
 
-        var totalInvoices = await query.CountAsync(ct);
-        var grossSales = await query.SumAsync(x => (decimal?)x.SubTotal, ct) ?? 0m;
-        var totalTax = await query.SumAsync(x => (decimal?)x.TaxAmount, ct) ?? 0m;
-        var totalDiscount = await query.SumAsync(x => (decimal?)x.DiscountAmount, ct) ?? 0m;
-        var grandTotal = await query.SumAsync(x => (decimal?)x.GrandTotal, ct) ?? 0m;
-        var totalPaid = await query.SumAsync(x => (decimal?)x.PaidAmount, ct) ?? 0m;
-        var totalBalance = await query.SumAsync(x => (decimal?)x.BalanceAmount, ct) ?? 0m;
+        var stats = await query
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                TotalInvoices = g.Count(),
+                GrossSales = g.Sum(x => (decimal?)x.SubTotal) ?? 0m,
+                TotalTax = g.Sum(x => (decimal?)x.TaxAmount) ?? 0m,
+                GrandTotal = g.Sum(x => (decimal?)x.GrandTotal) ?? 0m,
+                TotalPaid = g.Sum(x => (decimal?)x.PaidAmount) ?? 0m,
+                TotalBalance = g.Sum(x => (decimal?)x.BalanceAmount) ?? 0m
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var totalInvoices = stats?.TotalInvoices ?? 0;
+        var grossSales = stats?.GrossSales ?? 0m;
+        var totalTax = stats?.TotalTax ?? 0m;
+        var grandTotal = stats?.GrandTotal ?? 0m;
+        var totalPaid = stats?.TotalPaid ?? 0m;
+        var totalBalance = stats?.TotalBalance ?? 0m;
 
         var (fromDate, toDate) = ReportFilterHelper.ResolveDateRange(filter);
         var returnQuery = _context.SalesReturns.AsNoTracking()

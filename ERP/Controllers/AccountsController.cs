@@ -24,10 +24,28 @@ public class AccountsController : Controller
     private async Task<VoucherPageViewModel> BuildVoucherPageModel(string voucherType)
     {
         var ledgers = await _masterService.GetLedgersAsync();
+        var paymentModes = await _masterService.GetPaymentModesAsync();
+
+        var filteredLedgers = ledgers;
+        if (voucherType == "Contra")
+        {
+            filteredLedgers = ledgers.Where(l =>
+                l.IsActive && (
+                    l.LedgerName.Contains("Cash", StringComparison.OrdinalIgnoreCase) ||
+                    l.LedgerName.Contains("Bank", StringComparison.OrdinalIgnoreCase) ||
+                    (l.AccountGroup != null && (
+                        l.AccountGroup.GroupName.Contains("Cash", StringComparison.OrdinalIgnoreCase) ||
+                        l.AccountGroup.GroupName.Contains("Bank", StringComparison.OrdinalIgnoreCase)
+                    ))
+                )
+            ).ToList();
+        }
+
         return new VoucherPageViewModel
         {
             Vouchers = await _accountingService.GetVouchersAsync(voucherType),
-            LedgerLookups = ledgers.Select(l => new LedgerLookupViewModel
+            PaymentModes = paymentModes,
+            LedgerLookups = filteredLedgers.Select(l => new LedgerLookupViewModel
             {
                 Id = l.Id,
                 LedgerCode = l.LedgerCode,
@@ -137,25 +155,58 @@ public class AccountsController : Controller
     {
         var start = startDate ?? DateTime.Today.AddMonths(-1);
         var end = endDate ?? DateTime.Today;
+        var stmt = await _accountingService.GetCashBookStatementAsync(start, end);
         return View(new BookPageViewModel
         {
             StartDate = start.ToString("yyyy-MM-dd"),
             EndDate = end.ToString("yyyy-MM-dd"),
-            Items = await _accountingService.GetCashBookAsync(start, end)
+            OpeningBalance = stmt.OpeningBalance,
+            TotalDebit = stmt.TotalDebit,
+            TotalCredit = stmt.TotalCredit,
+            ClosingBalance = stmt.ClosingBalance,
+            Entries = stmt.Entries,
+            Items = stmt.Entries.Select(e => new VoucherItem
+            {
+                VoucherId = e.VoucherId,
+                Voucher = new Voucher { Id = e.VoucherId, VoucherDate = e.Date, VoucherNumber = e.VoucherNumber, VoucherType = e.VoucherType, Narration = e.Narration },
+                Particulars = e.CounterLedgerName,
+                DebitAmount = e.Debit,
+                CreditAmount = e.Credit
+            }).ToList()
         });
     }
 
     // --- Bank Book ---
     [HttpGet("BankBook")]
-    public async Task<IActionResult> BankBook(DateTime? startDate, DateTime? endDate)
+    public async Task<IActionResult> BankBook(DateTime? startDate, DateTime? endDate, int? bankLedgerId = null)
     {
         var start = startDate ?? DateTime.Today.AddMonths(-1);
         var end = endDate ?? DateTime.Today;
+        var stmt = await _accountingService.GetBankBookStatementAsync(start, end, bankLedgerId);
+        var allLedgers = await _masterService.GetLedgersAsync();
+        var bankLedgers = allLedgers
+            .Where(l => l.IsActive && (l.LedgerName.Contains("Bank") || (l.AccountGroup != null && l.AccountGroup.GroupName.Contains("Bank"))))
+            .ToList();
+
         return View(new BookPageViewModel
         {
             StartDate = start.ToString("yyyy-MM-dd"),
             EndDate = end.ToString("yyyy-MM-dd"),
-            Items = await _accountingService.GetBankBookAsync(start, end)
+            SelectedBankId = bankLedgerId,
+            BankLedgers = bankLedgers,
+            OpeningBalance = stmt.OpeningBalance,
+            TotalDebit = stmt.TotalDebit,
+            TotalCredit = stmt.TotalCredit,
+            ClosingBalance = stmt.ClosingBalance,
+            Entries = stmt.Entries,
+            Items = stmt.Entries.Select(e => new VoucherItem
+            {
+                VoucherId = e.VoucherId,
+                Voucher = new Voucher { Id = e.VoucherId, VoucherDate = e.Date, VoucherNumber = e.VoucherNumber, VoucherType = e.VoucherType, Narration = e.Narration },
+                Particulars = e.CounterLedgerName,
+                DebitAmount = e.Debit,
+                CreditAmount = e.Credit
+            }).ToList()
         });
     }
 }

@@ -16,12 +16,13 @@ public class CRMService : ICRMService
 
     public async Task<List<Lead>> GetLeadsAsync()
     {
-        return await _context.Leads.Where(l => l.IsActive).ToListAsync();
+        return await _context.Leads.Include(l => l.AssignedToEmployee).Where(l => l.IsActive).ToListAsync();
     }
 
     public async Task<Lead?> GetLeadByIdAsync(int id)
     {
         return await _context.Leads
+            .Include(l => l.AssignedToEmployee)
             .Include(l => l.FollowUps)
             .Include(l => l.Opportunities)
             .FirstOrDefaultAsync(l => l.Id == id);
@@ -34,13 +35,31 @@ public class CRMService : ICRMService
 
         lead.LeadName = lead.LeadName.Trim();
 
+        if (lead.AssignedToEmployeeId.HasValue && lead.AssignedToEmployeeId.Value > 0)
+        {
+            var emp = await _context.Employees.FirstOrDefaultAsync(e => e.Id == lead.AssignedToEmployeeId.Value);
+            if (emp != null)
+            {
+                lead.AssignedTo = emp.EmployeeName;
+            }
+        }
+
         if (lead.Id == 0)
         {
             _context.Leads.Add(lead);
         }
         else
         {
-            _context.Leads.Update(lead);
+            var existing = await _context.Leads.FirstOrDefaultAsync(l => l.Id == lead.Id);
+            if (existing == null)
+            {
+                throw new UnauthorizedAccessException("Lead not found or access denied for the current company context.");
+            }
+            lead.CompanyId = existing.CompanyId;
+            lead.CreatedAt = existing.CreatedAt;
+            lead.CreatedBy = existing.CreatedBy;
+            _context.Entry(existing).CurrentValues.SetValues(lead);
+            lead = existing;
         }
         await _context.SaveChangesAsync();
         return lead;
@@ -81,7 +100,16 @@ public class CRMService : ICRMService
         }
         else
         {
-            _context.FollowUps.Update(followUp);
+            var existing = await _context.FollowUps.FirstOrDefaultAsync(f => f.Id == followUp.Id);
+            if (existing == null)
+            {
+                throw new UnauthorizedAccessException("FollowUp not found or access denied for the current company context.");
+            }
+            followUp.CompanyId = existing.CompanyId;
+            followUp.CreatedAt = existing.CreatedAt;
+            followUp.CreatedBy = existing.CreatedBy;
+            _context.Entry(existing).CurrentValues.SetValues(followUp);
+            followUp = existing;
         }
         await _context.SaveChangesAsync();
         return followUp;
@@ -120,7 +148,16 @@ public class CRMService : ICRMService
         }
         else
         {
-            _context.Opportunities.Update(opportunity);
+            var existing = await _context.Opportunities.FirstOrDefaultAsync(o => o.Id == opportunity.Id);
+            if (existing == null)
+            {
+                throw new UnauthorizedAccessException("Opportunity not found or access denied for the current company context.");
+            }
+            opportunity.CompanyId = existing.CompanyId;
+            opportunity.CreatedAt = existing.CreatedAt;
+            opportunity.CreatedBy = existing.CreatedBy;
+            _context.Entry(existing).CurrentValues.SetValues(opportunity);
+            opportunity = existing;
         }
         await _context.SaveChangesAsync();
         return opportunity;

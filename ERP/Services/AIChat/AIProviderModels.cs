@@ -28,5 +28,5 @@ public class AIProviderResponse
     public ChartConfigDto? ChartData { get; set; }
     public List<string> SuggestedFollowUps { get; set; } = new();
     public string? ErrorMessage { get; set; }
-    public string ProviderName { get; set; } = "SmartERP BI Engine (Offline/Deterministic)";
+    public string ProviderName { get; set; } = "VMR Qubrix BI Engine (Offline/Deterministic)";
 }

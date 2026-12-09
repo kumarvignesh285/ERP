@@ -21,8 +21,9 @@ try
         .Enrich.FromLogContext());
 
 // Add Connection String & DbContext
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? 
-    throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
+var connectionString = Environment.GetEnvironmentVariable("ERP_DB_CONNECTION") ??
+                       builder.Configuration.GetConnectionString("DefaultConnection") ?? 
+                       throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlServer(connectionString));
 
@@ -66,11 +67,13 @@ builder.Services.AddScoped<IDashboardService, DashboardService>();
 // Register ERP Core Services
 builder.Services.AddScoped<IPdfProductParserService, PdfProductParserService>();
 builder.Services.AddScoped<IMasterService, MasterService>();
+builder.Services.AddScoped<ISettingsService, SettingsService>();
 builder.Services.AddScoped<ISalesService, SalesService>();
 builder.Services.AddScoped<IPurchaseService, PurchaseService>();
 builder.Services.AddScoped<IAccountingService, AccountingService>();
 builder.Services.AddScoped<ICRMService, CRMService>();
 builder.Services.AddScoped<IInventoryService, InventoryService>();
+builder.Services.AddScoped<IBarcodeService, BarcodeService>();
 builder.Services.AddScoped<INotificationService, NotificationService>();
 builder.Services.AddScoped<IPermissionService, PermissionService>();
 
@@ -95,6 +98,11 @@ builder.Services.AddScoped<ERP.Services.AIChat.OpenAIProviderService>();
 builder.Services.AddScoped<IAIChatService, AIChatService>();
 builder.Services.Configure<ERP.ViewModels.AIChatOptions>(builder.Configuration.GetSection("AIChat"));
 
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "RequestVerificationToken";
+});
+
 // Add Razor Pages and Controllers with Views
 builder.Services.AddRazorPages(options =>
 {
@@ -104,6 +112,7 @@ builder.Services.AddRazorPages(options =>
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add<ERP.Filters.ErpExceptionFilter>();
+    options.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute());
 })
     .AddJsonOptions(options =>
     {
@@ -237,9 +246,151 @@ using (var scope = app.Services.CreateScope())
                 ALTER TABLE [AuditLogs] ADD [Status] NVARCHAR(50) NOT NULL DEFAULT N'Success';
         END;
 
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Products]') AND name = 'TaxId')
+        BEGIN
+            ALTER TABLE [Products] ADD [TaxId] INT NULL;
+            EXEC sp_executesql N'UPDATE p SET p.TaxId = t.Id FROM [Products] p INNER JOIN [Taxes] t ON t.TaxPercentage = p.GSTPercentage AND t.IsActive = 1 WHERE p.TaxId IS NULL;';
+        END;
+
+        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Departments')
+        BEGIN
+            CREATE TABLE [Departments] (
+                [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                [CompanyId] INT NOT NULL DEFAULT 1,
+                [DepartmentCode] NVARCHAR(20) NULL,
+                [DepartmentName] NVARCHAR(100) NOT NULL,
+                [Description] NVARCHAR(500) NULL,
+                [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                [UpdatedAt] DATETIME2 NULL,
+                [CreatedBy] NVARCHAR(MAX) NULL,
+                [UpdatedBy] NVARCHAR(MAX) NULL,
+                [IsActive] BIT NOT NULL DEFAULT 1
+            );
+        END;
+
+        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Designations')
+        BEGIN
+            CREATE TABLE [Designations] (
+                [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                [CompanyId] INT NOT NULL DEFAULT 1,
+                [DesignationCode] NVARCHAR(20) NULL,
+                [DesignationName] NVARCHAR(100) NOT NULL,
+                [Description] NVARCHAR(500) NULL,
+                [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                [UpdatedAt] DATETIME2 NULL,
+                [CreatedBy] NVARCHAR(MAX) NULL,
+                [UpdatedBy] NVARCHAR(MAX) NULL,
+                [IsActive] BIT NOT NULL DEFAULT 1
+            );
+        END;
+
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Employees]') AND name = 'DepartmentId')
+            ALTER TABLE [Employees] ADD [DepartmentId] INT NULL;
+
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Employees]') AND name = 'DesignationId')
+            ALTER TABLE [Employees] ADD [DesignationId] INT NULL;
+
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[GoodsReceiptNotes]') AND name = 'WarehouseId')
+        BEGIN
+            ALTER TABLE [GoodsReceiptNotes] ADD [WarehouseId] INT NULL;
+            IF EXISTS (SELECT * FROM sys.tables WHERE name = 'Warehouses')
+            BEGIN
+                ALTER TABLE [GoodsReceiptNotes] ADD CONSTRAINT [FK_GoodsReceiptNotes_Warehouses_WarehouseId] FOREIGN KEY ([WarehouseId]) REFERENCES [Warehouses] ([Id]);
+                CREATE INDEX [IX_GoodsReceiptNotes_WarehouseId] ON [GoodsReceiptNotes] ([WarehouseId]);
+            END
+        END;
+
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Leads]') AND name = 'AssignedToEmployeeId')
+        BEGIN
+            ALTER TABLE [Leads] ADD [AssignedToEmployeeId] INT NULL;
+            IF EXISTS (SELECT * FROM sys.tables WHERE name = 'Employees')
+            BEGIN
+                ALTER TABLE [Leads] ADD CONSTRAINT [FK_Leads_Employees_AssignedToEmployeeId] FOREIGN KEY ([AssignedToEmployeeId]) REFERENCES [Employees] ([Id]);
+                CREATE INDEX [IX_Leads_AssignedToEmployeeId] ON [Leads] ([AssignedToEmployeeId]);
+            END
+        END;
+
+        IF EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[AspNetUsers]') AND name = 'ClearTextPassword')
+        BEGIN
+            ALTER TABLE [AspNetUsers] DROP COLUMN [ClearTextPassword];
+        END;
+
+        IF EXISTS (SELECT * FROM sys.tables WHERE name = 'AuditLogs')
+        BEGIN
+            DELETE FROM [AuditLogs] WHERE [Description] LIKE N'%Technical: Invalid column name%' OR [Description] LIKE N'%AssignedToEmployeeId%';
+        END;
+
+        IF EXISTS (SELECT * FROM sys.tables WHERE name = 'Products')
+        BEGIN
+            IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID(N'[Products]') AND name = 'IsBarcodeEnabled')
+            BEGIN
+                ALTER TABLE [Products] ADD [IsBarcodeEnabled] BIT NOT NULL CONSTRAINT [DF_Products_IsBarcodeEnabled] DEFAULT 1;
+            END
+        END;
+
+        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'ProductBarcodes')
+        BEGIN
+            CREATE TABLE [ProductBarcodes] (
+                [Id] INT IDENTITY(1,1) NOT NULL PRIMARY KEY,
+                [CompanyId] INT NOT NULL,
+                [ProductId] INT NOT NULL,
+                [BarcodeValue] NVARCHAR(100) NOT NULL,
+                [BarcodeType] NVARCHAR(30) NOT NULL DEFAULT N'Code 128',
+                [IsPrimary] BIT NOT NULL DEFAULT 0,
+                [CreatedAt] DATETIME2 NOT NULL DEFAULT GETUTCDATE(),
+                [UpdatedAt] DATETIME2 NULL,
+                [CreatedBy] NVARCHAR(MAX) NULL,
+                [UpdatedBy] NVARCHAR(MAX) NULL,
+                [IsActive] BIT NOT NULL DEFAULT 1,
+                CONSTRAINT [FK_ProductBarcodes_Companies_CompanyId] FOREIGN KEY ([CompanyId]) REFERENCES [Companies]([Id]) ON DELETE NO ACTION,
+                CONSTRAINT [FK_ProductBarcodes_Products_ProductId] FOREIGN KEY ([ProductId]) REFERENCES [Products]([Id]) ON DELETE CASCADE
+            );
+            CREATE UNIQUE INDEX [IX_ProductBarcodes_CompanyId_BarcodeValue] ON [ProductBarcodes]([CompanyId], [BarcodeValue]);
+            CREATE INDEX [IX_ProductBarcodes_CompanyId_ProductId] ON [ProductBarcodes]([CompanyId], [ProductId]);
+            CREATE INDEX [IX_ProductBarcodes_CompanyId_BarcodeValue_IsActive] ON [ProductBarcodes]([CompanyId], [BarcodeValue], [IsActive]);
+            CREATE INDEX [IX_ProductBarcodes_ProductId] ON [ProductBarcodes]([ProductId]);
+        END;
+
+        IF EXISTS (SELECT * FROM sys.tables WHERE name = 'Products') AND EXISTS (SELECT * FROM sys.tables WHERE name = 'ProductBarcodes')
+        BEGIN
+            ;WITH DistinctBarcodes AS (
+                SELECT
+                    p.CompanyId,
+                    p.Id AS ProductId,
+                    LTRIM(RTRIM(p.Barcode)) AS CleanBarcode,
+                    CASE
+                        WHEN LEN(LTRIM(RTRIM(p.Barcode))) = 13 AND LTRIM(RTRIM(p.Barcode)) NOT LIKE '%[^0-9]%' THEN 'EAN-13'
+                        WHEN LEN(LTRIM(RTRIM(p.Barcode))) = 12 AND LTRIM(RTRIM(p.Barcode)) NOT LIKE '%[^0-9]%' THEN 'UPC-A'
+                        ELSE 'Code 128'
+                    END AS BarcodeType,
+                    p.IsActive,
+                    p.CreatedAt,
+                    ROW_NUMBER() OVER (PARTITION BY p.CompanyId, LOWER(LTRIM(RTRIM(p.Barcode))) ORDER BY p.Id) AS rn
+                FROM [Products] p
+                WHERE p.Barcode IS NOT NULL AND LTRIM(RTRIM(p.Barcode)) <> ''
+            )
+            INSERT INTO [ProductBarcodes] ([CompanyId], [ProductId], [BarcodeValue], [BarcodeType], [IsPrimary], [IsActive], [CreatedAt], [CreatedBy])
+            SELECT
+                d.CompanyId,
+                d.ProductId,
+                d.CleanBarcode,
+                d.BarcodeType,
+                1,
+                d.IsActive,
+                ISNULL(d.CreatedAt, GETUTCDATE()),
+                'StartupBackfill'
+            FROM DistinctBarcodes d
+            WHERE d.rn = 1
+              AND NOT EXISTS (
+                  SELECT 1 FROM [ProductBarcodes] pb
+                  WHERE pb.CompanyId = d.CompanyId AND LOWER(pb.BarcodeValue) = LOWER(d.CleanBarcode)
+              );
+        END;
+
         DECLARE @Tables TABLE (TableName NVARCHAR(100));
         INSERT INTO @Tables VALUES 
         ('AccountGroups'), ('Banks'), ('Brands'), ('Categories'), ('Customers'),
+        ('Departments'), ('Designations'),
         ('DeliveryChallans'), ('Employees'), ('GoodsReceiptNotes'), ('Ledgers'), ('PaymentModes'),
         ('Products'), ('PurchaseInvoices'), ('PurchaseOrders'), ('PurchaseReturns'), ('SalesInvoices'),
         ('SalesOrders'), ('SalesQuotations'), ('SalesReturns'), ('StockAdjustments'), ('StockTransactions'),
@@ -270,6 +421,14 @@ using (var scope = app.Services.CreateScope())
         var userManager = services.GetRequiredService<UserManager<AppUser>>();
         var roleManager = services.GetRequiredService<RoleManager<IdentityRole>>();
         await DbInitializer.SeedAsync(context, userManager, roleManager);
+
+        var settingsService = services.GetRequiredService<ISettingsService>();
+        await settingsService.EnsureSystemSettingsInitializedAsync();
+        var existingCompanies = await context.Companies.IgnoreQueryFilters().Where(c => c.IsActive).ToListAsync();
+        foreach (var comp in existingCompanies)
+        {
+            await settingsService.EnsureDefaultSettingsForCompanyAsync(comp.Id);
+        }
     }
     catch (Exception ex)
     {

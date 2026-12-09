@@ -306,17 +306,19 @@
 @section Scripts {
     <script>
         $(document).ready(function() {
-            if ($('.datatable').length) {
-                $('.datatable').DataTable({
-                    responsive: true,
-                    pageLength: 25,
-                    order: [],
-                    language: {
-                        search: "_INPUT_",
-                        searchPlaceholder: "Search records..."
-                    }
-                });
-            }
+            $('.datatable').each(function() {
+                if (!$.fn.DataTable.isDataTable(this)) {
+                    $(this).DataTable({
+                        responsive: true,
+                        pageLength: 25,
+                        order: [],
+                        language: {
+                            search: "_INPUT_",
+                            searchPlaceholder: "Search records..."
+                        }
+                    });
+                }
+            });
         });
     </script>
 }

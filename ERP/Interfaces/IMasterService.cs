@@ -36,6 +36,7 @@ public interface IMasterService
     Task<List<Product>> GetProductsAsync();
     Task<Product?> GetProductByIdAsync(int id);
     Task<Product> SaveProductAsync(Product product);
+    Task<Product> SaveProductAsync(Product product, string? primaryBarcodeType);
     Task<(bool Success, string Message)> DeleteProductAsync(int id);
     Task<(int successCount, List<string> errors)> BulkUploadProductsAsync(System.IO.Stream fileStream);
     Task ClearAllProductDataAsync();
@@ -63,6 +64,18 @@ public interface IMasterService
     Task<Warehouse?> GetWarehouseByIdAsync(int id);
     Task<Warehouse> SaveWarehouseAsync(Warehouse warehouse);
     Task<(bool Success, string Message)> DeleteWarehouseAsync(int id);
+
+    // Department
+    Task<List<Department>> GetDepartmentsAsync();
+    Task<Department?> GetDepartmentByIdAsync(int id);
+    Task<Department> SaveDepartmentAsync(Department department);
+    Task<(bool Success, string Message)> DeleteDepartmentAsync(int id);
+
+    // Designation
+    Task<List<Designation>> GetDesignationsAsync();
+    Task<Designation?> GetDesignationByIdAsync(int id);
+    Task<Designation> SaveDesignationAsync(Designation designation);
+    Task<(bool Success, string Message)> DeleteDesignationAsync(int id);
 
     // Employee
     Task<List<Employee>> GetEmployeesAsync();

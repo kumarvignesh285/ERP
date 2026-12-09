@@ -396,12 +396,25 @@ public class PurchaseReportService : IPurchaseReportService
     {
         var query = GetBasePurchaseQuery(filter);
 
-        var totalBills = await query.CountAsync(ct);
-        var grossPurchase = await query.SumAsync(x => (decimal?)x.SubTotal, ct) ?? 0m;
-        var totalTax = await query.SumAsync(x => (decimal?)x.TaxAmount, ct) ?? 0m;
-        var totalGrand = await query.SumAsync(x => (decimal?)x.GrandTotal, ct) ?? 0m;
-        var totalPaid = await query.SumAsync(x => (decimal?)x.PaidAmount, ct) ?? 0m;
-        var totalBalance = await query.SumAsync(x => (decimal?)x.BalanceAmount, ct) ?? 0m;
+        var stats = await query
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                TotalBills = g.Count(),
+                GrossPurchase = g.Sum(x => (decimal?)x.SubTotal) ?? 0m,
+                TotalTax = g.Sum(x => (decimal?)x.TaxAmount) ?? 0m,
+                TotalGrand = g.Sum(x => (decimal?)x.GrandTotal) ?? 0m,
+                TotalPaid = g.Sum(x => (decimal?)x.PaidAmount) ?? 0m,
+                TotalBalance = g.Sum(x => (decimal?)x.BalanceAmount) ?? 0m
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var totalBills = stats?.TotalBills ?? 0;
+        var grossPurchase = stats?.GrossPurchase ?? 0m;
+        var totalTax = stats?.TotalTax ?? 0m;
+        var totalGrand = stats?.TotalGrand ?? 0m;
+        var totalPaid = stats?.TotalPaid ?? 0m;
+        var totalBalance = stats?.TotalBalance ?? 0m;
 
         var (fromDate, toDate) = ReportFilterHelper.ResolveDateRange(filter);
         var returnQuery = _context.PurchaseReturns.AsNoTracking()

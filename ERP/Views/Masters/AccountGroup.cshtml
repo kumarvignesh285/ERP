@@ -18,6 +18,7 @@
                     <tr>
                         <th>ID</th>
                         <th>Group Name</th>
+                        <th>Parent Group</th>
                         <th>Type</th>
                         <th>Description</th>
                         <th class="text-center no-print">Actions</th>
@@ -29,11 +30,21 @@
                         <tr id="row-@g.Id">
                             <td>@g.Id</td>
                             <td class="font-weight-bold text-dark">@g.GroupName</td>
+                            <td>
+                                @if (g.ParentGroup != null)
+                                {
+                                    <span class="badge bg-light text-primary border"><i class="fa-solid fa-turn-up fa-rotate-90 me-1"></i>@g.ParentGroup.GroupName</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Primary Group</span>
+                                }
+                            </td>
                             <td><span class="badge bg-light text-primary">@g.GroupType</span></td>
                             <td>@g.Description</td>
                             <td class="text-center no-print">
                                 <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { g.Id, g.GroupName, g.GroupType, g.Description })" onclick="editGroup(this)"><i class="fa-solid fa-pen-to-square"></i></button>
+                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { g.Id, g.GroupName, g.GroupType, g.ParentGroupId, g.Description })" onclick="editGroup(this)"><i class="fa-solid fa-pen-to-square"></i></button>
                                     <button class="btn btn-sm btn-outline-danger" onclick="deleteGroup(@g.Id)"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                             </td>
@@ -62,6 +73,17 @@
                         <label asp-for="Form.GroupName" class="form-label font-weight-semibold">Group Name *</label>
                         <input asp-for="Form.GroupName" id="GroupName" class="form-control" required />
                         <span asp-validation-for="Form.GroupName" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="mb-3">
+                        <label asp-for="Form.ParentGroupId" class="form-label font-weight-semibold">Parent Account Group</label>
+                        <select asp-for="Form.ParentGroupId" id="ParentGroupId" class="form-select select2">
+                            <option value="">-- None (Primary Group) --</option>
+                            @foreach (var parent in Model.ParentGroups)
+                            {
+                                <option value="@parent.Id">@parent.GroupName (@parent.GroupType)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Form.ParentGroupId" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="mb-3">
                         <label asp-for="Form.GroupType" class="form-label font-weight-semibold">Group Type *</label>
@@ -109,6 +131,7 @@
             ErpApp.clearFieldErrors('#groupForm');
             document.getElementById('groupForm').reset();
             document.getElementById('Id').value = "0";
+            $('#ParentGroupId').val('').trigger('change');
             document.getElementById('modalTitle').innerText = "Add Account Group";
             document.getElementById('submitBtn').innerText = "Save";
             bootstrapModal.show();
@@ -121,6 +144,8 @@
             document.getElementById('Id').value = window.getVal(g, 'id');
             document.getElementById('GroupName').value = window.getVal(g, 'groupName');
             document.getElementById('GroupType').value = window.getVal(g, 'groupType');
+            var parentId = window.getVal(g, 'parentGroupId') || '';
+            $('#ParentGroupId').val(parentId).trigger('change');
             document.getElementById('Description').value = window.getVal(g, 'description') || "";
             document.getElementById('modalTitle').innerText = "Edit Account Group";
             document.getElementById('submitBtn').innerText = "Save Changes";

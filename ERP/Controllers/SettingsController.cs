@@ -20,6 +20,8 @@ public class SettingsController : Controller
     private readonly AppDbContext _context;
     private readonly ICompanyContext _companyContext;
     private readonly ILoginHistoryService _loginHistoryService;
+    private readonly ISettingsService _settingsService;
+    private readonly IAuditService? _auditService;
 
     public SettingsController(
         UserManager<AppUser> userManager,
@@ -28,7 +30,9 @@ public class SettingsController : Controller
         IWebHostEnvironment env,
         AppDbContext context,
         ICompanyContext companyContext,
-        ILoginHistoryService loginHistoryService)
+        ILoginHistoryService loginHistoryService,
+        ISettingsService settingsService,
+        IAuditService? auditService = null)
     {
         _userManager = userManager;
         _roleManager = roleManager;
@@ -37,6 +41,8 @@ public class SettingsController : Controller
         _context = context;
         _companyContext = companyContext;
         _loginHistoryService = loginHistoryService;
+        _settingsService = settingsService;
+        _auditService = auditService;
     }
 
     // --- User Management ---
@@ -242,7 +248,6 @@ public class SettingsController : Controller
                 Mobile = mobile,
                 IsActive = isActive,
                 EmailConfirmed = true,
-                ClearTextPassword = password,
                 CompanyId = targetCompanyId,
                 CreatedAt = DateTime.UtcNow
             };
@@ -262,7 +267,17 @@ public class SettingsController : Controller
                     targetCompanyId,
                     ip);
 
-                if (IsAjaxRequest()) return Json(ApiResponse.Ok("User created successfully.", user));
+                var safeUser = new
+                {
+                    id = user.Id,
+                    email = user.Email,
+                    fullName = user.FullName,
+                    mobile = user.Mobile,
+                    role = role,
+                    isActive = user.IsActive,
+                    companyId = user.CompanyId
+                };
+                if (IsAjaxRequest()) return Json(ApiResponse.Ok("User created successfully.", safeUser));
                 TempData["Success"] = "User created successfully.";
             }
             else
@@ -323,7 +338,6 @@ public class SettingsController : Controller
                     return RedirectToAction(nameof(Users));
                 }
 
-                existing.ClearTextPassword = password;
             }
 
             var result = await _userManager.UpdateAsync(existing);
@@ -346,7 +360,17 @@ public class SettingsController : Controller
                     existing.CompanyId,
                     ip);
 
-                if (IsAjaxRequest()) return Json(ApiResponse.Ok("User updated successfully.", existing));
+                var safeUser = new
+                {
+                    id = existing.Id,
+                    email = existing.Email,
+                    fullName = existing.FullName,
+                    mobile = existing.Mobile,
+                    role = role,
+                    isActive = existing.IsActive,
+                    companyId = existing.CompanyId
+                };
+                if (IsAjaxRequest()) return Json(ApiResponse.Ok("User updated successfully.", safeUser));
                 TempData["Success"] = "User updated successfully.";
             }
             else
@@ -597,6 +621,18 @@ public class SettingsController : Controller
     [HttpPost("CompanySettings")]
     public async Task<IActionResult> SaveCompanySettings(Company company, IFormFile? logoFile, bool resetSalesCounter = false, bool resetPurchaseCounter = false)
     {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var currentCompanyId = _companyContext.CurrentCompanyId;
+        if (!isSuperAdmin)
+        {
+            if (!currentCompanyId.HasValue || company.Id != currentCompanyId.Value)
+            {
+                if (IsAjaxRequest()) return Json(ApiResponse.Fail("Access Denied: You cannot modify another company's profile."));
+                if (TempData != null) TempData["Error"] = "Access Denied: You do not have permission to modify another company's profile.";
+                return Forbid();
+            }
+        }
+
         if (resetSalesCounter)
         {
             company.SalesBillNextNumber = company.SalesBillStartNumber;
@@ -636,12 +672,341 @@ public class SettingsController : Controller
         return View(company);
     }
 
-    // --- System Config ---
-    [Authorize(Roles = "Super Admin,Admin")]
-    [HttpGet("SystemConfig")]
-    public IActionResult SystemConfig()
+    // --- Master Settings Module ---
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpGet("MasterSettings")]
+    public async Task<IActionResult> MasterSettings(int? companyId = null, int? branchId = null, string? scopeMode = null, string? tab = "company-branch", bool? advanced = null, string? search = null)
     {
-        return View();
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        var requestedSystemScope = string.Equals(scopeMode, "System", StringComparison.OrdinalIgnoreCase);
+        if (requestedSystemScope && !isSuperAdmin)
+        {
+            if (TempData != null) TempData["Error"] = "Access Denied: Only Super Admin can manage global System Defaults.";
+            return Forbid();
+        }
+
+        int targetCompanyId;
+        if (isSuperAdmin)
+        {
+            if (companyId.HasValue && companyId.Value > 0)
+            {
+                targetCompanyId = companyId.Value;
+            }
+            else if (activeCompanyId.HasValue && activeCompanyId.Value > 0)
+            {
+                targetCompanyId = activeCompanyId.Value;
+            }
+            else
+            {
+                var firstComp = await _context.Companies.IgnoreQueryFilters().Where(c => c.IsActive).OrderBy(c => c.Id).FirstOrDefaultAsync();
+                targetCompanyId = firstComp?.Id ?? 1;
+            }
+        }
+        else
+        {
+            if (!activeCompanyId.HasValue)
+            {
+                if (TempData != null) TempData["Error"] = "No active company context assigned.";
+                return RedirectToAction("Index", "Home");
+            }
+            targetCompanyId = activeCompanyId.Value;
+        }
+
+        var resolvedScope = requestedSystemScope
+            ? "System"
+            : (branchId.HasValue && branchId.Value > 0 ? "Branch" : "Company");
+
+        var model = await _settingsService.GetMasterSettingsAsync(targetCompanyId, branchId, resolvedScope);
+        model.ActiveTab = string.IsNullOrWhiteSpace(tab) ? "company-branch" : tab;
+        model.IsAdvancedMode = advanced ?? string.Equals(model.SystemPreferences.DefaultViewMode, "Advanced Mode", StringComparison.OrdinalIgnoreCase);
+        model.SearchQuery = search;
+        model.IsSuperAdmin = isSuperAdmin;
+        model.IsCompanyAdmin = User.IsInRole("Company Admin") || User.IsInRole("CompanyAdmin") || User.IsInRole("Admin");
+
+        return View("MasterSettings", model);
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpGet("SystemConfig")]
+    public Task<IActionResult> SystemConfig(int? companyId = null, int? branchId = null, string? scopeMode = null, string? tab = "company-branch", bool? advanced = null, string? search = null)
+    {
+        return MasterSettings(companyId, branchId, scopeMode, tab, advanced, search);
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpPost("SaveMasterSettings")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveMasterSettings(MasterSettingsViewModel model)
+    {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        if (string.Equals(model.ScopeMode, "System", StringComparison.OrdinalIgnoreCase) && !isSuperAdmin)
+        {
+            var forbiddenSys = "Access Denied: Only Super Admin can modify global System Defaults.";
+            if (IsAjaxRequest()) return StatusCode(403, ApiResponse.Fail(forbiddenSys));
+            if (TempData != null) TempData["Error"] = forbiddenSys;
+            return Forbid();
+        }
+
+        if (!isSuperAdmin)
+        {
+            if (!activeCompanyId.HasValue || model.CompanyId != activeCompanyId.Value)
+            {
+                var forbiddenMsg = "Access Denied: You cannot modify settings for another company.";
+                if (IsAjaxRequest()) return StatusCode(403, ApiResponse.Fail(forbiddenMsg));
+                if (TempData != null) TempData["Error"] = forbiddenMsg;
+                return Forbid();
+            }
+        }
+
+        var userId = _userManager.GetUserId(User) ?? "system";
+        var userName = User.Identity?.Name ?? "Administrator";
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var userAgent = Request.Headers["User-Agent"].ToString();
+
+        try
+        {
+            var result = await _settingsService.SaveMasterSettingsWithValidationAsync(model, userId, userName, ipAddress, userAgent);
+
+            if (!result.Success)
+            {
+                if (result.IsConcurrencyConflict)
+                {
+                    if (IsAjaxRequest())
+                    {
+                        return Json(new
+                        {
+                            success = false,
+                            isConcurrencyConflict = true,
+                            message = result.Message
+                        });
+                    }
+                    if (TempData != null) TempData["Error"] = result.Message;
+                    return RedirectToAction(nameof(MasterSettings), new { companyId = model.CompanyId, branchId = model.SelectedBranchId, scopeMode = model.ScopeMode, tab = model.ActiveTab, advanced = model.IsAdvancedMode });
+                }
+
+                if (IsAjaxRequest()) return Json(ApiResponse.Fail(result.Message, result.ValidationErrors));
+                if (TempData != null) TempData["Error"] = result.Message;
+                return RedirectToAction(nameof(MasterSettings), new { companyId = model.CompanyId, branchId = model.SelectedBranchId, scopeMode = model.ScopeMode, tab = model.ActiveTab, advanced = model.IsAdvancedMode });
+            }
+
+            if (_auditService != null && result.ChangedCount > 0)
+            {
+                await _auditService.LogAsync(
+                    action: "SETTINGS_UPDATE",
+                    module: "MasterSettings",
+                    entityName: model.ScopeMode,
+                    entityId: model.SelectedBranchId?.ToString() ?? model.CompanyId.ToString(),
+                    description: $"Updated {result.ChangedCount} setting(s) in {model.ScopeMode} scope (Active Tab: {model.ActiveTab})",
+                    companyId: model.ScopeMode == "System" ? null : model.CompanyId);
+            }
+
+            if (IsAjaxRequest())
+            {
+                return Json(ApiResponse.Ok(result.Message, new
+                {
+                    activeTab = model.ActiveTab,
+                    companyId = model.CompanyId,
+                    branchId = model.SelectedBranchId,
+                    scopeMode = model.ScopeMode,
+                    newConcurrencyStamp = result.NewConcurrencyStamp,
+                    changedCount = result.ChangedCount
+                }));
+            }
+
+            if (TempData != null) TempData["Success"] = result.Message;
+            return RedirectToAction(nameof(MasterSettings), new { companyId = model.CompanyId, branchId = model.SelectedBranchId, scopeMode = model.ScopeMode, tab = model.ActiveTab, advanced = model.IsAdvancedMode });
+        }
+        catch (Exception ex)
+        {
+            if (IsAjaxRequest()) return Json(ApiResponse.Fail("Failed to save settings: " + ex.Message));
+            if (TempData != null) TempData["Error"] = "Failed to save settings: " + ex.Message;
+            return RedirectToAction(nameof(MasterSettings), new { companyId = model.CompanyId, branchId = model.SelectedBranchId, scopeMode = model.ScopeMode, tab = model.ActiveTab });
+        }
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpPost("ResetCategoryDefaults")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetCategoryDefaults(string category, int companyId, int? branchId = null, string scopeMode = "Company")
+    {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        if (string.Equals(scopeMode, "System", StringComparison.OrdinalIgnoreCase) && !isSuperAdmin)
+        {
+            return StatusCode(403, ApiResponse.Fail("Access Denied: Only Super Admin can reset global System Defaults."));
+        }
+
+        if (!isSuperAdmin && (!activeCompanyId.HasValue || companyId != activeCompanyId.Value))
+        {
+            return StatusCode(403, ApiResponse.Fail("Access Denied: You cannot reset settings for another company."));
+        }
+
+        var userId = _userManager.GetUserId(User) ?? "system";
+        var userName = User.Identity?.Name ?? "Administrator";
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        try
+        {
+            var ok = await _settingsService.ResetCategoryToDefaultsAsync(companyId, branchId, category, userId, userName, ipAddress, scopeMode);
+            if (!ok) return Json(ApiResponse.Fail($"Category '{category}' not found or already default."));
+
+            return Json(ApiResponse.Ok($"Category '{category}' settings reset to default values."));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail("Reset failed: " + ex.Message));
+        }
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpPost("ResetAllDefaults")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResetAllDefaults(int companyId, int? branchId = null, string scopeMode = "Company")
+    {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        if (string.Equals(scopeMode, "System", StringComparison.OrdinalIgnoreCase) && !isSuperAdmin)
+        {
+            return StatusCode(403, ApiResponse.Fail("Access Denied: Only Super Admin can reset global System Defaults."));
+        }
+
+        if (!isSuperAdmin && (!activeCompanyId.HasValue || companyId != activeCompanyId.Value))
+        {
+            return StatusCode(403, ApiResponse.Fail("Access Denied: You cannot reset settings for another company."));
+        }
+
+        var userId = _userManager.GetUserId(User) ?? "system";
+        var userName = User.Identity?.Name ?? "Administrator";
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        try
+        {
+            await _settingsService.ResetAllToDefaultsAsync(companyId, branchId, userId, userName, ipAddress, scopeMode);
+            if (_auditService != null)
+            {
+                await _auditService.LogAsync(
+                    action: "SETTINGS_RESET_ALL",
+                    module: "MasterSettings",
+                    entityName: scopeMode,
+                    entityId: branchId?.ToString() ?? companyId.ToString(),
+                    description: $"Reset all 14 settings categories to defaults in {scopeMode} scope.",
+                    severity: "Warning",
+                    companyId: scopeMode == "System" ? null : companyId);
+            }
+            return Json(ApiResponse.Ok("All settings have been successfully reset to default configurations."));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail("Reset failed: " + ex.Message));
+        }
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpPost("RevertBranchOverride")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RevertBranchOverride(int companyId, int branchId, string settingKey)
+    {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        if (!isSuperAdmin && (!activeCompanyId.HasValue || companyId != activeCompanyId.Value))
+        {
+            return StatusCode(403, ApiResponse.Fail("Access Denied: You cannot modify branch overrides for another company."));
+        }
+
+        var userId = _userManager.GetUserId(User) ?? "system";
+        var userName = User.Identity?.Name ?? "Administrator";
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        var reverted = await _settingsService.RevertBranchOverrideAsync(companyId, branchId, settingKey, userId, userName, ipAddress);
+        if (!reverted)
+            return Json(ApiResponse.Fail($"No branch override found for '{settingKey}'."));
+
+        return Json(ApiResponse.Ok($"Reverted '{settingKey}' to Company default."));
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpGet("AuditLogs")]
+    public async Task<IActionResult> AuditLogs(int? companyId = null, string? category = null, int limit = 100)
+    {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        var targetCompanyId = isSuperAdmin ? companyId : activeCompanyId;
+        var logs = await _settingsService.GetAuditLogsAsync(targetCompanyId, category, limit);
+
+        return Json(ApiResponse.Ok("Audit logs fetched.", logs));
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpPost("SaveBranch")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveBranch(Branch branch)
+    {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        if (!isSuperAdmin)
+        {
+            if (!activeCompanyId.HasValue) return Json(ApiResponse.Fail("No active company."));
+            branch.CompanyId = activeCompanyId.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(branch.BranchName) || string.IsNullOrWhiteSpace(branch.BranchCode))
+        {
+            return Json(ApiResponse.Fail("Branch Name and Branch Code are required."));
+        }
+
+        var userId = User.Identity?.Name ?? "Admin";
+
+        try
+        {
+            var saved = await _settingsService.SaveBranchAsync(branch, userId);
+            return Json(ApiResponse.Ok("Branch saved successfully.", saved));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail("Failed to save branch: " + ex.Message));
+        }
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpPost("DeleteBranch")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteBranch(int branchId, int companyId)
+    {
+        var isSuperAdmin = User.IsInRole("Super Admin");
+        var activeCompanyId = _companyContext.CurrentCompanyId;
+
+        if (!isSuperAdmin && (!activeCompanyId.HasValue || companyId != activeCompanyId.Value))
+        {
+            return Json(ApiResponse.Fail("Access Denied: You cannot delete a branch for another company."));
+        }
+
+        try
+        {
+            var ok = await _settingsService.DeleteBranchAsync(branchId, companyId);
+            if (!ok) return Json(ApiResponse.Fail("Branch not found."));
+            return Json(ApiResponse.Ok("Branch deactivated successfully."));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail("Failed to delete branch: " + ex.Message));
+        }
+    }
+
+    [Authorize(Roles = "Super Admin,Company Admin,CompanyAdmin,Admin")]
+    [HttpGet("PreviewDocNumber")]
+    public async Task<IActionResult> PreviewDocNumber(int companyId, int? branchId, string documentType)
+    {
+        var preview = await _settingsService.PreviewNextDocumentNumberAsync(companyId, branchId, documentType);
+        return Json(ApiResponse.Ok("Preview generated.", new { previewNumber = preview }));
     }
 
     // --- Dynamic User Permissions ---
@@ -651,35 +1016,33 @@ public class SettingsController : Controller
             .Where(sp => sp.IsActive && sp.UserId == user.Id)
             .ToListAsync();
 
-        if (permissions.Count < 47)
+        var pageMappings = new Dictionary<string, string[]>
         {
-            if (permissions.Any())
-            {
-                _context.ScreenPermissions.RemoveRange(permissions);
-                await _context.SaveChangesAsync();
-                permissions.Clear();
-            }
+            { "Masters", new[] { "Company Master", "Customer Master", "Supplier Master", "Product Master", "Category Master", "Brand Master", "Unit Master", "Warehouse Master", "Ledger Master", "Employee Master", "Account Groups", "Bank Master", "Tax Settings", "Payment Modes" } },
+            { "Sales", new[] { "Quotation", "Sales Order", "Delivery Challan", "Sales Invoice", "Sales Return" } },
+            { "Purchase", new[] { "Purchase Order", "Goods Receipt Note", "Purchase Invoice", "Purchase Return" } },
+            { "Inventory", new[] { "Stock Opening", "Stock Transfer", "Stock Adjustment", "Physical Stock", "Barcode Management" } },
+            { "Accounts", new[] { "Receipt Voucher", "Payment Voucher", "Contra Voucher", "Journal Voucher", "Debit Note", "Credit Note", "Cash Book", "Bank Book" } },
+            { "CRM", new[] { "Leads", "Follow Ups", "Opportunities", "Pipeline View" } },
+            { "Reports", new[] { "Sales Reports", "Purchase Reports", "Inventory Reports", "Accounting Reports" } },
+            { "Settings", new[] { "User Management", "Role Configuration", "Company Setup", "Master Settings", "System Settings" } }
+        };
 
+        var existingScreens = permissions.Select(p => p.ScreenName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var requiredCount = pageMappings.Sum(m => m.Value.Length);
+
+        if (permissions.Count < requiredCount || existingScreens.Count < requiredCount)
+        {
             var roles = await _userManager.GetRolesAsync(user);
             var roleName = roles.FirstOrDefault() ?? "Sales User";
-
-            var pageMappings = new Dictionary<string, string[]>
-            {
-                { "Masters", new[] { "Company Master", "Customer Master", "Supplier Master", "Product Master", "Category Master", "Brand Master", "Unit Master", "Warehouse Master", "Ledger Master", "Employee Master", "Account Groups", "Bank Master", "Tax Settings", "Payment Modes" } },
-                { "Sales", new[] { "Quotation", "Sales Order", "Delivery Challan", "Sales Invoice", "Sales Return" } },
-                { "Purchase", new[] { "Purchase Order", "Goods Receipt Note", "Purchase Invoice", "Purchase Return" } },
-                { "Inventory", new[] { "Stock Opening", "Stock Transfer", "Stock Adjustment", "Physical Stock" } },
-                { "Accounts", new[] { "Receipt Voucher", "Payment Voucher", "Contra Voucher", "Journal Voucher", "Debit Note", "Credit Note", "Cash Book", "Bank Book" } },
-                { "CRM", new[] { "Leads", "Follow Ups", "Opportunities", "Pipeline View" } },
-                { "Reports", new[] { "Sales Reports", "Purchase Reports", "Inventory Reports", "Accounting Reports" } },
-                { "Settings", new[] { "User Management", "Role Configuration", "Company Setup", "System Settings" } }
-            };
 
             foreach (var module in pageMappings)
             {
                 var moduleName = module.Key;
                 foreach (var screen in module.Value)
                 {
+                    if (existingScreens.Contains(screen)) continue;
+
                     var permission = new ScreenPermission
                     {
                         UserId = user.Id,

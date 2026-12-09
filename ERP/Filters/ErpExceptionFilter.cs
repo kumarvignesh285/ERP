@@ -33,7 +33,7 @@ public class ErpExceptionFilter : IAsyncExceptionFilter
                     action: "EXCEPTION",
                     module: context.RouteData.Values["controller"]?.ToString() ?? "System",
                     entityName: context.RouteData.Values["action"]?.ToString() ?? "Action",
-                    description: $"Error: {userMessage} | Technical: {ex.Message}",
+                    description: $"Error: {userMessage}",
                     severity: "Error"
                 );
             }

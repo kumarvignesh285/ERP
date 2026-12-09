@@ -1,6 +1,8 @@
 @model SalesPageViewModel<SalesInvoice>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
 @{
     ViewData["Title"] = "Sales Invoice";
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
 }
 
 @Html.AntiForgeryToken()
@@ -55,9 +57,9 @@
                             <th>Invoice No</th>
                             <th>Date</th>
                             <th>Customer</th>
-                            <th>Grand Total</th>
-                            <th>Paid Amount</th>
-                            <th>Balance</th>
+                            <th class="text-end">Grand Total</th>
+                            <th class="text-end">Paid Amount</th>
+                            <th class="text-end">Balance</th>
                             <th>Status</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
@@ -69,9 +71,9 @@
                                 <td class="fw-bold text-primary">@inv.InvoiceNumber</td>
                                 <td>@inv.InvoiceDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@inv.Customer?.CustomerName</td>
-                                <td class="fw-bold text-dark">₹@inv.GrandTotal.ToString("N2")</td>
-                                <td>₹@inv.PaidAmount.ToString("N2")</td>
-                                <td class="text-danger fw-bold">₹@inv.BalanceAmount.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@inv.GrandTotal.ToString("N2")</td>
+                                <td class="text-end">₹@inv.PaidAmount.ToString("N2")</td>
+                                <td class="text-end text-danger fw-bold">₹@inv.BalanceAmount.ToString("N2")</td>
                                 @{
                                     var statusBadgeClass = inv.Status switch
                                     {
@@ -84,7 +86,7 @@
                                     var isLocked = inv.Status == "Paid" || inv.Status == "Cancelled";
                                 }
                                 <td><span class="badge @statusBadgeClass">@inv.Status</span></td>
-                                <td class="text-center no-print">
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
                                         @if (isLocked)
                                         {
@@ -140,7 +142,7 @@
                     </div>
                     <div class="col-12 col-sm-6 col-md-3">
                         <label asp-for="Form!.CustomerId" class="form-label fw-semibold text-dark">Customer <span class="text-danger">*</span></label>
-                        <select asp-for="Form!.CustomerId" id="CustomerId" class="form-select select2" required>
+                        <select asp-for="Form!.CustomerId" id="CustomerId" class="form-select select2" onchange="onCustomerSelect(this)" required>
                             <option value="">Select Customer</option>
                             @foreach (var c in Model.Customers)
                             {
@@ -150,14 +152,39 @@
                         <span asp-validation-for="Form!.CustomerId" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-2">
-                        <label class="form-label fw-semibold text-dark">Terms (Days)</label>
+                        <label asp-for="Form!.SalesOrderId" class="form-label fw-semibold text-dark">Original Sales Order</label>
+                        <select asp-for="Form!.SalesOrderId" id="SalesOrderId" class="form-select select2" onchange="onOrderSelect(this)">
+                            <option value="">Select Order (Optional)</option>
+                            @if (Model.Orders != null)
+                            {
+                                foreach (var o in Model.Orders)
+                                {
+                                    <option value="@o.Id" data-customer-id="@o.CustomerId">@o.OrderNumber (@o.OrderDate.ToString("dd-MM-yyyy"))</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.SalesOrderId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-2">
+                        <label asp-for="Form!.Salesperson" class="form-label fw-semibold text-dark">Salesperson</label>
+                        <select asp-for="Form!.Salesperson" id="Salesperson" class="form-select select2">
+                            <option value="">Select Salesperson</option>
+                            @foreach (var sp in Model.Salespersons)
+                            {
+                                <option value="@sp.EmployeeName">@sp.EmployeeName (@sp.EmployeeCode)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.Salesperson" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-1">
+                        <label class="form-label fw-semibold text-dark">Terms</label>
                         <input type="number" id="CreditDays" class="form-control" value="0" placeholder="0" />
                     </div>
                     <div class="col-12 col-sm-6 col-md-2">
                         <label asp-for="Form!.Status" class="form-label fw-semibold text-dark">Status <span class="text-danger">*</span></label>
                         <select asp-for="Form!.Status" id="Status" class="form-select" required>
                             <option value="Draft">Draft</option>
-                            <option value="Issued">Issued</option>
+                            <option value="Issued" selected>Issued</option>
                             <option value="Partially Paid">Partially Paid</option>
                             <option value="Paid">Paid</option>
                             <option value="Cancelled">Cancelled</option>
@@ -175,6 +202,39 @@
                 </div>
 
                 <hr class="my-4" />
+
+                @if (barcodeSettings.EnableBarcodeModule && barcodeSettings.EnablePosBarcodeScanning)
+                {
+                    <div class="card border border-primary-subtle bg-primary-subtle bg-opacity-10 rounded-3 mb-3 shadow-xs">
+                        <div class="card-body py-2.5 px-3">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-7 col-lg-6">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-primary text-white border-primary" title="USB / Bluetooth Scanner Ready">
+                                            <i class="fa-solid fa-barcode me-1"></i> POS Scan
+                                        </span>
+                                        <input type="text" id="posBarcodeInput" class="form-control font-monospace fw-bold border-primary"
+                                               placeholder="Scan barcode or enter SKU/barcode &amp; press Enter (F2)..." autocomplete="off" />
+                                        <button type="button" class="btn btn-primary" id="btnPosScanAdd" title="Add by Barcode">
+                                            <i class="fa-solid fa-plus me-1"></i> Scan / Add
+                                        </button>
+                                        @if (barcodeSettings.EnableCameraScanning)
+                                        {
+                                            <button type="button" class="btn btn-dark" id="btnPosCameraScan" title="Scan using Mobile/Webcam">
+                                                <i class="fa-solid fa-camera"></i>
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-5 col-lg-6 d-flex justify-content-md-end align-items-center gap-2">
+                                    <span id="posScanFeedback" class="small text-muted fw-semibold">
+                                        <i class="fa-solid fa-bolt text-warning me-1"></i> Scanner ready &mdash; USB/Bluetooth/Manual supported
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
 
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="m-0 fw-bold text-dark"><i class="fa-solid fa-list-check me-2 text-primary"></i> Line Items</h5>
@@ -262,6 +322,8 @@
             $('#InvoiceNumber').prop('readonly', true);
             $('#itemsTable tbody').empty();
             $('#CustomerId').val('').trigger('change');
+            $('#SalesOrderId').val('').trigger('change.select2');
+            $('#Salesperson').val('').trigger('change');
             $('#Status').val('Draft');
             $('#InvoiceDate').val('@DateTime.Today.ToString("yyyy-MM-dd")');
             $('#WithGST').prop('checked', false);
@@ -270,6 +332,7 @@
                 $('#InvoiceNumber').val(res.billNumber);
             });
             addRow();
+            focusPosScanner();
         }
 
         function editInvoice(id) {
@@ -286,6 +349,13 @@
                 }
                 
                 $('#CustomerId').val(window.getVal(inv, 'customerId')).trigger('change');
+                var sOrderId = window.getVal(inv, 'salesOrderId');
+                if (sOrderId) {
+                    $('#SalesOrderId').val(sOrderId).trigger('change.select2');
+                } else {
+                    $('#SalesOrderId').val('').trigger('change.select2');
+                }
+                $('#Salesperson').val(window.getVal(inv, 'salesperson') || '').trigger('change');
                 $('#Status').val(window.getVal(inv, 'status'));
                 $('#Remarks').val(window.getVal(inv, 'notes') || '');
                 
@@ -316,6 +386,7 @@
                     addRow(normalizedItem);
                 });
                 calculateTotals();
+                focusPosScanner();
             });
         }
 
@@ -485,6 +556,129 @@
             }
         }
 
+        function focusPosScanner() {
+            var el = document.getElementById('posBarcodeInput');
+            if (el && $('#formView').is(':visible')) {
+                setTimeout(function () { el.focus(); }, 120);
+            }
+        }
+
+        async function handlePosBarcodeScan(barcodeValue) {
+            var feedback = document.getElementById('posScanFeedback');
+            if (feedback) {
+                feedback.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-primary me-1"></i> Looking up ' + ErpBarcode.escapeHtml(barcodeValue) + '...';
+            }
+            var res = await ErpBarcode.lookupBarcode(barcodeValue);
+            var d = res.data || {};
+            if (!res.ok || !d.found) {
+                ErpBarcode.playBeep(false);
+                ErpBarcode.notify(d.message || res.message, 'error', 'Barcode Scan Failed');
+                if (feedback) {
+                    feedback.innerHTML = '<span class="text-danger"><i class="fa-solid fa-circle-xmark me-1"></i>' + ErpBarcode.escapeHtml(d.message || res.message) + '</span>';
+                }
+                return;
+            }
+
+            if (!productsList.some(function (p) { return p.id == d.productId; })) {
+                productsList.push({
+                    id: d.productId,
+                    productCode: d.productCode,
+                    productName: d.productName,
+                    salesPrice: d.salesPrice,
+                    purchasePrice: d.purchasePrice,
+                    gstPercentage: d.gstPercentage,
+                    currentStock: d.currentStock
+                });
+            }
+
+            var existingRow = null;
+            $('#itemsTable tbody tr').each(function () {
+                if ($(this).find('.select2-row').val() == d.productId) {
+                    existingRow = $(this);
+                    return false;
+                }
+            });
+
+            var existingQty = existingRow ? (parseFloat(existingRow.find('.qty-input').val()) || 0) : 0;
+            var nextQty = existingQty + 1;
+            var availStock = Number(d.currentStock || 0);
+
+            if (!d.allowNegativeStock && availStock < nextQty) {
+                ErpBarcode.playBeep(false);
+                var msg = 'Insufficient stock for ' + d.productName + '. Available: ' + availStock + ' ' + d.unitSymbol + '.';
+                ErpBarcode.notify(msg, 'warning', 'Stock Rule');
+                if (feedback) {
+                    feedback.innerHTML = '<span class="text-danger"><i class="fa-solid fa-triangle-exclamation me-1"></i>' + ErpBarcode.escapeHtml(msg) + '</span>';
+                }
+                return;
+            }
+
+            window.__erpBarcodeScanningActive = true;
+            try {
+                if (existingRow) {
+                    existingRow.find('.qty-input').val(nextQty);
+                    calculateRow(existingRow.find('.qty-input')[0]);
+                    existingRow.addClass('table-success');
+                    setTimeout(function () { existingRow.removeClass('table-success'); }, 650);
+                } else {
+                    var targetRow = null;
+                    $('#itemsTable tbody tr').each(function () {
+                        if (!$(this).find('.select2-row').val()) {
+                            targetRow = $(this);
+                            return false;
+                        }
+                    });
+                    if (!targetRow) {
+                        addRow();
+                        targetRow = $('#itemsTable tbody tr').last();
+                    }
+
+                    var $sel = targetRow.find('.select2-row');
+                    if ($sel.find('option[value="' + d.productId + '"]').length === 0) {
+                        var optText = `${d.productName} (${d.productCode}) | Stock: ${d.currentStock || 0} | Price: ₹${Number(d.salesPrice || 0).toFixed(2)} | GST: ${Number(d.gstPercentage || 0)}%`;
+                        $sel.append(`<option value="${d.productId}">${ErpBarcode.escapeHtml(optText)}</option>`);
+                    }
+                    $sel.val(String(d.productId)).trigger('change');
+                    targetRow.find('.qty-input').val(1);
+                    targetRow.find('.rate-input').val(Number(d.salesPrice || 0).toFixed(2));
+                    var withGst = $('#WithGST').is(':checked');
+                    targetRow.find('.gst-input').val(withGst ? Number(d.gstPercentage || 0) : 0);
+                    calculateRow(targetRow.find('.qty-input')[0]);
+                    targetRow.addClass('table-success');
+                    setTimeout(function () { targetRow.removeClass('table-success'); }, 650);
+                }
+                calculateTotals();
+                ErpBarcode.playBeep(true);
+                if (feedback) {
+                    var warnText = (d.allowNegativeStock && availStock < nextQty) ? ' <span class="badge bg-warning text-dark">Low/Neg Stock</span>' : '';
+                    feedback.innerHTML = '<span class="text-success"><i class="fa-solid fa-circle-check me-1"></i>Added <strong>' + ErpBarcode.escapeHtml(d.productName) + '</strong> (Qty: ' + nextQty + ')' + warnText + '</span>';
+                }
+            } finally {
+                setTimeout(function () { window.__erpBarcodeScanningActive = false; }, 140);
+            }
+        }
+
+        $(function () {
+            if (window.ErpBarcode && document.getElementById('posBarcodeInput')) {
+                ErpBarcode.attachHardwareScanner({
+                    input: '#posBarcodeInput',
+                    button: '#btnPosScanAdd',
+                    autoFocus: true,
+                    refocusDelayMs: 130,
+                    onScan: handlePosBarcodeScan
+                });
+                var camBtn = document.getElementById('btnPosCameraScan');
+                if (camBtn) {
+                    camBtn.addEventListener('click', function () {
+                        ErpBarcode.openCameraModal({
+                            continuous: true,
+                            onScan: handlePosBarcodeScan
+                        });
+                    });
+                }
+            }
+        });
+
         function saveInvoice() {
             var items = [];
             var isValid = true;
@@ -530,13 +724,15 @@
                 invoiceNumber: $('#InvoiceNumber').val(),
                 invoiceDate: $('#InvoiceDate').val(),
                 customerId: parseInt(customerId),
+                salesOrderId: parseInt($('#SalesOrderId').val()) || null,
+                salesperson: $('#Salesperson').val() || null,
                 notes: $('#Remarks').val(),
                 paymentTerms: $('#CreditDays').val() + " Days",
                 status: $('#Status').val(),
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
-                balanceAmount: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
+                balanceAmount: window.parseCurrency($('#lblGrandTotal').text()),
                 items: items,
                 withGST: $('#WithGST').is(':checked')
             };
@@ -574,6 +770,51 @@
                 rowElement: '#row-' + id,
                 title: 'Delete Sales Invoice?',
                 message: 'This will restore stock levels and revert accounting journal voucher entries! This action cannot be undone.'
+            });
+        }
+
+        function onCustomerSelect(select) {
+            var customerId = $(select).val();
+            var $orderSelect = $('#SalesOrderId');
+            $orderSelect.empty();
+            $orderSelect.append('<option value="">Select Order (Optional)</option>');
+            if (!customerId) {
+                $orderSelect.trigger('change.select2');
+                return;
+            }
+
+            $.get('/Sales/GetOrdersByCustomer/' + customerId, function(orders) {
+                if (orders && orders.length > 0) {
+                    orders.forEach(function(o) {
+                        $orderSelect.append(`<option value="${o.id}">${o.orderNumber} (${o.orderDate}) - Total: ₹${o.grandTotal.toFixed(2)} [${o.status}]</option>`);
+                    });
+                }
+                $orderSelect.trigger('change.select2');
+            });
+        }
+
+        function onOrderSelect(select) {
+            var orderId = $(select).val();
+            if (!orderId) return;
+
+            $.get('/Sales/GetOrderItemsForInvoicing/' + orderId, function(items) {
+                if (!items || items.length === 0) return;
+                $('#itemsTable tbody').empty();
+                var hasGst = false;
+                items.forEach(function(item) {
+                    if (item.taxPercentage > 0) hasGst = true;
+                    addRow({
+                        productId: item.productId,
+                        quantity: item.pendingQuantity > 0 ? item.pendingQuantity : item.orderedQuantity,
+                        rate: item.rate,
+                        taxPercentage: item.taxPercentage
+                    });
+                });
+                if (hasGst) {
+                    $('#WithGST').prop('checked', true);
+                    $('.gst-column').show();
+                }
+                calculateTotals();
             });
         }
     </script>

@@ -1,6 +1,10 @@
 @model PurchasePageViewModel<GoodsReceiptNote>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
+@inject ERP.Interfaces.IPermissionService PermissionService
 @{
     ViewData["Title"] = "Goods Receipt Note (GRN)";
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
+    var canRegisterUnknown = barcodeSettings.AllowUnknownBarcodeRegistration && await PermissionService.HasPermissionAsync(User, "Barcode Management", "Edit");
 }
 
 @Html.AntiForgeryToken()
@@ -53,7 +57,7 @@
                             <th>GRN No</th>
                             <th>Date</th>
                             <th>Supplier</th>
-                            <th>Grand Total</th>
+                            <th class="text-end">Grand Total</th>
                             <th>Status</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
@@ -65,7 +69,7 @@
                                 <td class="fw-bold text-primary">@g.GRNNumber</td>
                                 <td>@g.GRNDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@g.Supplier?.SupplierName</td>
-                                <td class="fw-bold text-dark">₹@g.GrandTotal.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@g.GrandTotal.ToString("N2")</td>
                                 @{
                                     var statusBadgeClass = g.Status switch
                                     {
@@ -77,8 +81,12 @@
                                     };
                                 }
                                 <td><span class="badge @statusBadgeClass">@g.Status</span></td>
-                                <td class="text-center no-print">
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
+                                        @if (g.Status != "Cancelled" && g.Status != "Invoiced")
+                                        {
+                                            <button class="btn btn-sm btn-outline-success" onclick="convertGRNToInvoice(@g.Id)" title="Convert to Purchase Invoice"><i class="fa-solid fa-file-invoice"></i></button>
+                                        }
                                         <button class="btn btn-sm btn-outline-danger" onclick="deleteGRN(@g.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </td>
@@ -116,7 +124,7 @@
                     </div>
                     <div class="col-md-3 mb-3">
                         <label asp-for="Form!.SupplierId" class="form-label font-weight-semibold">Supplier *</label>
-                        <select asp-for="Form!.SupplierId" id="SupplierId" class="form-select select2" required>
+                        <select asp-for="Form!.SupplierId" id="SupplierId" class="form-select select2" onchange="onSupplierSelect(this)" required>
                             <option value="">Select Supplier</option>
                             @foreach (var s in Model.Suppliers)
                             {
@@ -125,7 +133,35 @@
                         </select>
                         <span asp-validation-for="Form!.SupplierId" class="text-danger small mt-1 d-block"></span>
                     </div>
-                    <div class="col-md-5 mb-3 align-self-end text-end">
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="Form!.PurchaseOrderId" class="form-label font-weight-semibold">Purchase Order (Optional)</label>
+                        <select asp-for="Form!.PurchaseOrderId" id="PurchaseOrderId" class="form-select select2" onchange="onOrderSelect(this)">
+                            <option value="">Select Order (Optional)</option>
+                            @if (Model.Orders != null)
+                            {
+                                foreach (var o in Model.Orders)
+                                {
+                                    <option value="@o.Id">@o.OrderNumber (@o.OrderDate.ToString("dd-MM-yyyy"))</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.PurchaseOrderId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <label asp-for="Form!.WarehouseId" class="form-label font-weight-semibold">Receiving Warehouse</label>
+                        <select asp-for="Form!.WarehouseId" id="WarehouseId" class="form-select select2">
+                            <option value="">Select Warehouse (Optional)</option>
+                            @if (Model.Warehouses != null)
+                            {
+                                foreach (var w in Model.Warehouses)
+                                {
+                                    <option value="@w.Id">@w.WarehouseName</option>
+                                }
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.WarehouseId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-md-2 mb-3 align-self-end text-end">
                         <div class="form-check mb-2 d-inline-block text-start">
                             <input class="form-check-input" type="checkbox" asp-for="Form!.WithGST" id="WithGST" onchange="toggleGST(this)" />
                             <label class="form-check-label font-weight-bold" for="WithGST">
@@ -136,6 +172,31 @@
                 </div>
 
                 <hr />
+
+                @if (barcodeSettings.EnableBarcodeModule)
+                {
+                    <div class="card border border-info-subtle bg-info-subtle bg-opacity-10 rounded-3 mb-3">
+                        <div class="card-body py-2 px-3">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-7 col-lg-6">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-dark text-white"><i class="fa-solid fa-barcode me-1"></i> Scan GRN Item</span>
+                                        <input type="text" id="purchaseBarcodeInput" class="form-control font-monospace fw-bold"
+                                               placeholder="Scan incoming stock barcode (F2)..." autocomplete="off" />
+                                        <button type="button" class="btn btn-primary" id="btnPurchaseScanAdd"><i class="fa-solid fa-plus me-1"></i> Receive</button>
+                                        @if (barcodeSettings.EnableCameraScanning)
+                                        {
+                                            <button type="button" class="btn btn-outline-dark" id="btnPurchaseCameraScan" title="Camera Scan"><i class="fa-solid fa-camera"></i></button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-5 col-lg-6 text-md-end">
+                                    <span id="purchaseScanFeedback" class="small text-muted fw-semibold">Scan received packages to verify &amp; increment GRN quantity</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
 
                 <h5>Line Items</h5>
                 <div class="table-responsive mb-3">
@@ -208,12 +269,15 @@
             $('#listView').hide();
             $('#formView').show();
             $('#grnForm')[0].reset();
-            $('#GRNNumber').val("GRN-" + Date.now().toString().slice(-6));
+            $('#GRNNumber').val(window.generateDocumentNumber("GRN"));
             $('#itemsTable tbody').empty();
             $('#SupplierId').val('').trigger('change');
+            $('#PurchaseOrderId').val('').trigger('change.select2');
+            $('#WarehouseId').val('').trigger('change.select2');
             $('#WithGST').prop('checked', false);
             $('.gst-column').hide();
             addRow();
+            setTimeout(function () { $('#purchaseBarcodeInput').focus(); }, 120);
         }
 
         function hideForm() {
@@ -375,6 +439,24 @@
             }
         }
 
+        $(function () {
+            if (window.ErpBarcode && document.getElementById('purchaseBarcodeInput')) {
+                ErpBarcode.attachVoucherScanner({
+                    mode: 'purchase',
+                    input: '#purchaseBarcodeInput',
+                    button: '#btnPurchaseScanAdd',
+                    cameraButton: '#btnPurchaseCameraScan',
+                    feedback: '#purchaseScanFeedback',
+                    allowUnknownRegistration: @(canRegisterUnknown ? "true" : "false"),
+                    getProductsList: function () { return productsList; },
+                    addRowFn: addRow,
+                    calcRowFn: calculateRow,
+                    calcTotalsFn: calculateTotals,
+                    withGstSelector: '#WithGST'
+                });
+            }
+        });
+
         function saveGRN() {
             var items = [];
             var isValid = true;
@@ -415,9 +497,11 @@
                 grnNumber: $('#GRNNumber').val(),
                 grnDate: $('#GRNDate').val(),
                 supplierId: parseInt(supplierId),
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
+                purchaseOrderId: parseInt($('#PurchaseOrderId').val()) || null,
+                warehouseId: parseInt($('#WarehouseId').val()) || null,
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
                 status: "Completed",
                 items: items,
                 withGST: $('#WithGST').is(':checked')
@@ -455,6 +539,77 @@
                 id: id,
                 rowElement: '#row-' + id,
                 message: 'Do you want to delete this goods receipt note?'
+            });
+        }
+
+        function convertGRNToInvoice(id) {
+            Swal.fire({
+                title: 'Convert GRN to Invoice?',
+                text: 'This will create a purchase invoice from this Goods Receipt Note without duplicating inventory.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#16a34a',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Convert'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.post('/Purchase/ConvertGRNToInvoice', { id: id }, function(res) {
+                        if (res.success) {
+                            Swal.fire('Converted!', res.message, 'success').then(() => {
+                                window.location.href = '/Purchase/Invoice';
+                            });
+                        } else {
+                            Swal.fire('Error!', res.message || 'Conversion failed.', 'error');
+                        }
+                    });
+                }
+            });
+        }
+
+        function onSupplierSelect(select) {
+            var supplierId = $(select).val();
+            var $orderSelect = $('#PurchaseOrderId');
+            $orderSelect.empty();
+            $orderSelect.append('<option value="">Select Order (Optional)</option>');
+            if (!supplierId) {
+                $orderSelect.trigger('change.select2');
+                return;
+            }
+
+            $.get('/Purchase/GetOrdersBySupplier/' + supplierId, function(orders) {
+                if (orders && orders.length > 0) {
+                    orders.forEach(function(o) {
+                        $orderSelect.append(`<option value="${o.id}">${o.orderNumber} (${o.orderDate}) - Total: ₹${o.grandTotal.toFixed(2)} [${o.status}]</option>`);
+                    });
+                }
+                $orderSelect.trigger('change.select2');
+            });
+        }
+
+        function onOrderSelect(select) {
+            var orderId = $(select).val();
+            if (!orderId) return;
+
+            $.get('/Purchase/GetOrderPendingItemsForReceipt/' + orderId, function(items) {
+                if (!items || items.length === 0) return;
+                $('#itemsTable tbody').empty();
+                var hasGst = false;
+                items.forEach(function(item) {
+                    if (item.pendingQuantity > 0) {
+                        if (item.taxPercentage > 0) hasGst = true;
+                        addRow({
+                            productId: item.productId,
+                            quantity: item.pendingQuantity,
+                            rate: item.rate,
+                            taxPercentage: item.taxPercentage
+                        });
+                    }
+                });
+                if (hasGst) {
+                    $('#WithGST').prop('checked', true);
+                    $('.gst-column').show();
+                }
+                calculateTotals();
             });
         }
     </script>

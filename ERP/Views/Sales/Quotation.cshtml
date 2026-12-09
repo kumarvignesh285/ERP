@@ -54,7 +54,7 @@
                             <th>Quotation No</th>
                             <th>Date</th>
                             <th>Customer</th>
-                            <th>Grand Total</th>
+                            <th class="text-end">Grand Total</th>
                             <th>Status</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
@@ -66,7 +66,7 @@
                                 <td class="fw-bold text-primary">@q.QuotationNumber</td>
                                 <td>@q.QuotationDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@q.Customer?.CustomerName</td>
-                                <td class="fw-bold text-dark">₹@q.GrandTotal.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@q.GrandTotal.ToString("N2")</td>
                                 @{
                                     var statusBadgeClass = q.Status switch
                                     {
@@ -78,8 +78,12 @@
                                     };
                                 }
                                 <td><span class="badge @statusBadgeClass">@q.Status</span></td>
-                                <td class="text-center no-print">
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
+                                        @if (q.Status != "Converted" && q.Status != "Cancelled")
+                                        {
+                                            <button class="btn btn-sm btn-outline-success" onclick="convertQuotationToOrder(@q.Id)" title="Convert to Sales Order"><i class="fa-solid fa-cart-plus"></i></button>
+                                        }
                                         <button class="btn btn-sm btn-outline-danger" onclick="deleteQuotation(@q.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </td>
@@ -132,6 +136,17 @@
                             }
                         </select>
                         <span asp-validation-for="Form!.CustomerId" class="text-danger small mt-1 d-block"></span>
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-3">
+                        <label asp-for="Form!.Salesperson" class="form-label fw-semibold text-dark">Salesperson</label>
+                        <select asp-for="Form!.Salesperson" id="Salesperson" class="form-select select2">
+                            <option value="">Select Salesperson</option>
+                            @foreach (var sp in Model.Salespersons)
+                            {
+                                <option value="@sp.EmployeeName">@sp.EmployeeName (@sp.EmployeeCode)</option>
+                            }
+                        </select>
+                        <span asp-validation-for="Form!.Salesperson" class="text-danger small mt-1 d-block"></span>
                     </div>
                     <div class="col-12 col-sm-6 col-md-3">
                         <label asp-for="Form!.Status" class="form-label fw-semibold text-dark">Status <span class="text-danger">*</span></label>
@@ -228,9 +243,10 @@
             $('#listView').hide();
             $('#formView').show();
             $('#quotationForm')[0].reset();
-            $('#QuotationNumber').val("QT-" + Date.now().toString().slice(-6));
+            $('#QuotationNumber').val(window.generateDocumentNumber("QT"));
             $('#itemsTable tbody').empty();
             $('#CustomerId').val('').trigger('change');
+            $('#Salesperson').val('').trigger('change');
             $('#Status').val('Draft');
             $('#WithGST').prop('checked', false);
             $('.gst-column').hide();
@@ -436,9 +452,10 @@
                 quotationNumber: $('#QuotationNumber').val(),
                 quotationDate: $('#QuotationDate').val(),
                 customerId: parseInt(customerId),
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
+                salesperson: $('#Salesperson').val() || null,
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
                 status: $('#Status').val(),
                 items: items,
                 withGST: $('#WithGST').is(':checked')
@@ -476,6 +493,37 @@
                 id: id,
                 rowElement: '#row-' + id,
                 message: 'Do you want to delete this quotation?'
+            });
+        }
+
+        function convertQuotationToOrder(id) {
+            Swal.fire({
+                title: 'Convert Quotation to Sales Order?',
+                text: 'This will generate a new Sales Order from this quotation.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Yes, convert it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.ajax({
+                        url: '/Sales/ConvertQuotationToOrder/' + id,
+                        type: 'POST',
+                        success: function(res) {
+                            if (res && res.success) {
+                                ErpApp.notify(res.message || 'Quotation converted successfully.', 'success');
+                                setTimeout(function() { window.location.href = '/Sales/Order'; }, 800);
+                            } else {
+                                ErpApp.notify(res.message || 'Failed to convert quotation.', 'error');
+                            }
+                        },
+                        error: function(xhr) {
+                            var msg = xhr.responseJSON?.message || 'Failed to convert quotation.';
+                            ErpApp.notify(msg, 'error');
+                        }
+                    });
+                }
             });
         }
     </script>

@@ -131,6 +131,11 @@ public class DashboardService : IDashboardService
             })
             .ToListAsync();
 
+        foreach (var act in recentAuditLogs)
+        {
+            act.Description = SanitizeAuditDescription(act.Description, act.Action, act.Module);
+        }
+
         return new SuperAdminDashboardViewModel
         {
             TotalCompanies = totalCompanies,
@@ -335,6 +340,11 @@ public class DashboardService : IDashboardService
             })
             .ToListAsync();
 
+        foreach (var act in recentActivities)
+        {
+            act.Description = SanitizeAuditDescription(act.Description, act.Action, act.Module);
+        }
+
         // Chart Data for 30-day Trend and Category Distribution
         var chartData = await GetCompanyChartsInternalAsync(activeCompId, fromDate, toDate);
 
@@ -499,5 +509,16 @@ public class DashboardService : IDashboardService
             "thisyear" => (new DateTime(today.Year, 1, 1), today.AddDays(1).AddTicks(-1)),
             _ => (new DateTime(today.Year, today.Month, 1), today.AddDays(1).AddTicks(-1)) // Default: ThisMonth
         };
+    }
+
+    private static string SanitizeAuditDescription(string? desc, string action, string module)
+    {
+        if (string.IsNullOrWhiteSpace(desc)) return $"{action} on {module}";
+        var idx = desc.IndexOf(" | Technical:", StringComparison.OrdinalIgnoreCase);
+        if (idx >= 0)
+        {
+            desc = desc.Substring(0, idx).Trim();
+        }
+        return desc;
     }
 }

@@ -42,7 +42,7 @@
                         <th>Ledger Name</th>
                         <th>Account Group</th>
                         <th>System Ledger?</th>
-                        <th>Opening Balance</th>
+                        <th class="text-end">Opening Balance</th>
                         <th class="text-center no-print">Actions</th>
                     </tr>
                 </thead>
@@ -63,8 +63,8 @@
                                     <span class="badge bg-secondary">No</span>
                                 }
                             </td>
-                            <td>₹@l.OpeningBalance.ToString("N2") (@l.BalanceType)</td>
-                            <td class="text-center no-print">
+                            <td class="text-end">₹@l.OpeningBalance.ToString("N2") (@l.BalanceType)</td>
+                            <td class="text-center no-print text-nowrap">
                                 <div class="btn-group">
                                     <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { l.Id, l.LedgerCode, l.LedgerName, l.AccountGroupId, l.OpeningBalance, l.BalanceType })" onclick="editLedger(this)" @(l.IsSystemLedger ? "disabled" : "")><i class="fa-solid fa-pen-to-square"></i></button>
                                     <button class="btn btn-sm btn-outline-danger" onclick="deleteLedger(@l.Id)" @(l.IsSystemLedger ? "disabled" : "")><i class="fa-solid fa-trash"></i></button>

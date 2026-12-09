@@ -51,7 +51,7 @@
                         <th>Mobile</th>
                         <th>GSTIN</th>
                         <th>City</th>
-                        <th>Balance</th>
+                        <th class="text-end">Balance</th>
                         <th class="text-center no-print">Actions</th>
                     </tr>
                 </thead>
@@ -65,8 +65,8 @@
                             <td><i class="fa-solid fa-phone fs-8 text-muted me-1"></i>@s.Mobile</td>
                             <td><span class="font-monospace fs-8 text-uppercase">@(string.IsNullOrEmpty(s.GSTNumber) ? "—" : s.GSTNumber)</span></td>
                             <td>@s.City</td>
-                            <td><span class="fw-semibold">₹@s.OpeningBalance.ToString("N2")</span> <small class="text-muted">(@s.BalanceType)</small></td>
-                            <td class="text-center no-print">
+                            <td class="text-end"><span class="fw-semibold">₹@s.OpeningBalance.ToString("N2")</span> <small class="text-muted">(@s.BalanceType)</small></td>
+                            <td class="text-center no-print text-nowrap">
                                 <div class="btn-group">
                                     <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { s.Id, s.SupplierCode, s.SupplierName, s.ContactPerson, Mobile = s.Mobile, MobileNumber = s.Mobile, s.Email, s.GSTNumber, s.Address, s.City, s.State })" onclick="editSupplier(this)" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
                                     <button class="btn btn-sm btn-outline-danger" onclick="deleteSupplier(@s.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
@@ -164,8 +164,14 @@
                             <span asp-validation-for="Form.City" class="text-danger small mt-1 d-block"></span>
                         </div>
                         <div class="col-12 col-sm-6">
-                            <label asp-for="Form.State" class="form-label fw-semibold text-dark">State</label>
-                            <input asp-for="Form.State" id="State" class="form-control" placeholder="Tamil Nadu" />
+                            <label asp-for="Form.State" class="form-label fw-semibold text-dark">State (GST)</label>
+                            <select asp-for="Form.State" id="State" class="form-select select2">
+                                <option value="">-- Select State --</option>
+                                @foreach (var s in Model.States)
+                                {
+                                    <option value="@s.Name" data-code="@s.Code">@s.Code - @s.Name</option>
+                                }
+                            </select>
                             <span asp-validation-for="Form.State" class="text-danger small mt-1 d-block"></span>
                         </div>
                     </div>
@@ -199,6 +205,7 @@
             ErpApp.clearFieldErrors('#supplierForm');
             document.getElementById('supplierForm').reset();
             document.getElementById('Id').value = "0";
+            $('#State').val('').trigger('change');
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-plus me-2"></i> Add Supplier';
             document.getElementById('submitBtn').innerText = "Save Supplier";
             bootstrapModal.show();
@@ -217,7 +224,8 @@
             document.getElementById('GSTNumber').value = window.getVal(supplier, 'gstNumber') || "";
             document.getElementById('Address').value = window.getVal(supplier, 'address') || "";
             document.getElementById('City').value = window.getVal(supplier, 'city') || "";
-            document.getElementById('State').value = window.getVal(supplier, 'state') || "";
+            var stateVal = window.getVal(supplier, 'state') || "";
+            $('#State').val(stateVal).trigger('change');
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square me-2"></i> Edit Supplier';
             document.getElementById('submitBtn').innerText = "Save Changes";
             bootstrapModal.show();

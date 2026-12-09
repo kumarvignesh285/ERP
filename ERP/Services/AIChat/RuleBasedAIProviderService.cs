@@ -19,7 +19,7 @@ public class RuleBasedAIProviderService : IAIProviderService
         _reportService = reportService;
     }
 
-    public string ProviderName => "SmartERP BI Engine (Offline/Deterministic)";
+    public string ProviderName => "VMR Qubrix BI Engine (Offline/Deterministic)";
     public bool IsAvailable => true;
 
     public async Task<AIProviderResponse> ProcessQueryAsync(AIProviderRequest request, CancellationToken ct = default)
@@ -37,7 +37,7 @@ public class RuleBasedAIProviderService : IAIProviderService
         {
             response.Success = false;
             response.ErrorMessage = "Security policy violation: Questions requesting credentials, system secrets, or data mutation commands cannot be executed.";
-            response.NaturalLanguageAnswer = "I cannot fulfill this request. The SmartERP AI Assistant operates strictly in read-only business intelligence mode and adheres to multi-company security protocols. System credentials and direct SQL operations are prohibited.";
+            response.NaturalLanguageAnswer = "I cannot fulfill this request. The VMR Qubrix AI Assistant operates strictly in read-only business intelligence mode and adheres to multi-company security protocols. System credentials and direct SQL operations are prohibited.";
             response.Intent = "SecurityViolation";
             return response;
         }
@@ -208,7 +208,7 @@ public class RuleBasedAIProviderService : IAIProviderService
             {
                 Success = true,
                 Intent = "GeneralHelp",
-                NaturalLanguageAnswer = "I am the **SmartERP Business Intelligence Assistant**. I can help you analyze your company's actual business data across:\n\n" +
+                NaturalLanguageAnswer = "I am the **VMR Qubrix Business Intelligence Assistant**. I can help you analyze your company's actual business data across:\n\n" +
                     "- **Sales Analytics**: Revenue, top customers, best sellers, sales by category/brand, period comparisons.\n" +
                     "- **Purchase Insights**: Total purchases, vendor spend, top suppliers, purchase returns.\n" +
                     "- **Inventory Control**: Real-time stock levels, low-stock & out-of-stock alerts, dead stock (30/60/90 days), valuation.\n" +

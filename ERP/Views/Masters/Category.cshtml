@@ -25,6 +25,7 @@
                     <tr>
                         <th style="width: 80px;">ID</th>
                         <th>Category Name</th>
+                        <th>Parent Category</th>
                         <th class="text-center no-print" style="width: 120px;">Actions</th>
                     </tr>
                 </thead>
@@ -34,9 +35,19 @@
                         <tr id="row-@c.Id">
                             <td class="fw-bold text-muted">#@c.Id</td>
                             <td class="fw-bold text-dark">@c.CategoryName</td>
+                            <td>
+                                @if (c.ParentCategory != null)
+                                {
+                                    <span class="badge bg-light text-primary border"><i class="fa-solid fa-turn-up fa-rotate-90 me-1"></i>@c.ParentCategory.CategoryName</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Primary (Top Level)</span>
+                                }
+                            </td>
                             <td class="text-center no-print">
                                 <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { c.Id, c.CategoryName })" onclick="editCategory(this)" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { c.Id, c.CategoryName, c.ParentCategoryId })" onclick="editCategory(this)" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
                                     <button class="btn btn-sm btn-outline-danger" onclick="deleteCategory(@c.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                             </td>
@@ -69,6 +80,20 @@
                         </div>
                         <span asp-validation-for="Form.CategoryName" class="text-danger small mt-1 d-block"></span>
                     </div>
+                    <div class="mb-3">
+                        <label asp-for="Form.ParentCategoryId" class="form-label fw-semibold text-dark">Parent Category</label>
+                        <div class="input-group">
+                            <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-sitemap text-muted"></i></span>
+                            <select asp-for="Form.ParentCategoryId" id="ParentCategoryId" class="form-select border-start-0 select2">
+                                <option value="">-- None (Primary / Top Level) --</option>
+                                @foreach (var parent in Model.ParentCategories)
+                                {
+                                    <option value="@parent.Id">@parent.CategoryName</option>
+                                }
+                            </select>
+                        </div>
+                        <span asp-validation-for="Form.ParentCategoryId" class="text-danger small mt-1 d-block"></span>
+                    </div>
                 </div>
                 <div class="modal-footer bg-light border-top py-2 px-4">
                     <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal">Cancel</button>
@@ -99,6 +124,7 @@
             ErpApp.clearFieldErrors('#categoryForm');
             document.getElementById('categoryForm').reset();
             document.getElementById('Id').value = "0";
+            $('#ParentCategoryId').val('').trigger('change');
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-layer-group me-2"></i> Add Category';
             document.getElementById('submitBtn').innerText = "Save Category";
             bootstrapModal.show();
@@ -110,6 +136,8 @@
             document.getElementById('categoryForm').reset();
             document.getElementById('Id').value = window.getVal(c, 'id');
             document.getElementById('CategoryName').value = window.getVal(c, 'categoryName');
+            var parentId = window.getVal(c, 'parentCategoryId') || '';
+            $('#ParentCategoryId').val(parentId).trigger('change');
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square me-2"></i> Edit Category';
             document.getElementById('submitBtn').innerText = "Save Changes";
             bootstrapModal.show();

@@ -73,8 +73,8 @@ public class PermissionService : IPermissionService
             return normalizedAction switch
             {
                 "view" or "read" or "print" or "export" => permission.CanView,
-                "edit" or "create" or "update" or "save" => permission.CanEdit,
-                "delete" or "remove" => permission.CanDelete,
+                "edit" or "create" or "update" or "save" or "bulk" or "import" or "upload" => permission.CanEdit,
+                "delete" or "remove" or "clear" or "purge" or "wipe" or "destroy" => permission.CanDelete,
                 _ => false
             };
         }
@@ -104,7 +104,7 @@ public class PermissionService : IPermissionService
             {
                 return normalizedAction is not ("delete" or "remove");
             }
-            if (screenName is "Product Master" or "Category Master" or "Stock Opening" or "Sales Reports" or "Customer Reports" or "Reports Dashboard")
+            if (screenName is "Product Master" or "Category Master" or "Stock Opening" or "Barcode Management" or "Sales Reports" or "Customer Reports" or "Reports Dashboard")
             {
                 return normalizedAction is "view" or "read" or "print" or "export";
             }
@@ -113,7 +113,7 @@ public class PermissionService : IPermissionService
         if (roles.Contains("Purchase User") || roles.Contains("Purchase"))
         {
             var isPurchase = screenName is "Purchase Order" or "Goods Receipt Note" or "Purchase Invoice" or "Purchase Return"
-                or "Supplier Master" or "Product Master";
+                or "Supplier Master" or "Product Master" or "Barcode Management";
             if (isPurchase)
             {
                 return normalizedAction is not ("delete" or "remove");
@@ -126,7 +126,7 @@ public class PermissionService : IPermissionService
 
         if (roles.Contains("Accountant"))
         {
-            var isAccount = screenName is "Receipt Voucher" or "Payment Voucher" or "Contra Voucher" or "Journal Voucher"
+            var isAccount = screenName is "Accounts" or "Receipt Voucher" or "Payment Voucher" or "Contra Voucher" or "Journal Voucher"
                 or "Debit Note" or "Credit Note" or "Cash Book" or "Bank Book" or "Accounting Reports" or "Accounts Reports"
                 or "GST Reports" or "Customer Reports" or "Supplier Reports" or "Reports Dashboard"
                 or "Ledger Master" or "Bank Master" or "Tax Settings";

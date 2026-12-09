@@ -76,7 +76,7 @@
                             <td>@e.Email</td>
                             <td class="text-center no-print">
                                 <div class="btn-group">
-                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { e.Id, e.EmployeeCode, e.EmployeeName, e.Designation, e.Department, e.Mobile, e.Email })" onclick="editEmployee(this)" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
+                                    <button class="btn btn-sm btn-outline-primary" data-item="@System.Text.Json.JsonSerializer.Serialize(new { e.Id, e.EmployeeCode, e.EmployeeName, e.Designation, e.Department, e.DepartmentId, e.DesignationId, e.Mobile, e.Email })" onclick="editEmployee(this)" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button>
                                     <button class="btn btn-sm btn-outline-danger" onclick="deleteEmployee(@e.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                 </div>
                             </td>
@@ -123,20 +123,34 @@
 
                     <div class="row g-3 mb-3">
                         <div class="col-12 col-md-6">
-                            <label asp-for="Form.Designation" class="form-label fw-semibold text-dark">Designation</label>
-                            <div class="input-group">
-                                <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-briefcase text-muted"></i></span>
-                                <input asp-for="Form.Designation" id="Designation" class="form-control border-start-0" placeholder="e.g. Sales Executive, Manager" />
-                            </div>
-                            <span asp-validation-for="Form.Designation" class="text-danger small mt-1 d-block"></span>
-                        </div>
-                        <div class="col-12 col-md-6">
-                            <label asp-for="Form.Department" class="form-label fw-semibold text-dark">Department</label>
+                            <label asp-for="Form.DepartmentId" class="form-label fw-semibold text-dark">Department</label>
                             <div class="input-group">
                                 <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-sitemap text-muted"></i></span>
-                                <input asp-for="Form.Department" id="Department" class="form-control border-start-0" placeholder="e.g. Sales, Accounts, Warehouse" />
+                                <select asp-for="Form.DepartmentId" id="DepartmentId" class="form-select border-start-0 select2" onchange="onDepartmentChange(this)">
+                                    <option value="">-- Select Department --</option>
+                                    @foreach (var dept in Model.Departments)
+                                    {
+                                        <option value="@dept.Id" data-name="@dept.DepartmentName">@dept.DepartmentName</option>
+                                    }
+                                </select>
                             </div>
-                            <span asp-validation-for="Form.Department" class="text-danger small mt-1 d-block"></span>
+                            <input type="hidden" asp-for="Form.Department" id="Department" />
+                            <span asp-validation-for="Form.DepartmentId" class="text-danger small mt-1 d-block"></span>
+                        </div>
+                        <div class="col-12 col-md-6">
+                            <label asp-for="Form.DesignationId" class="form-label fw-semibold text-dark">Designation</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-light border-end-0"><i class="fa-solid fa-briefcase text-muted"></i></span>
+                                <select asp-for="Form.DesignationId" id="DesignationId" class="form-select border-start-0 select2" onchange="onDesignationChange(this)">
+                                    <option value="">-- Select Designation --</option>
+                                    @foreach (var desig in Model.Designations)
+                                    {
+                                        <option value="@desig.Id" data-name="@desig.DesignationName">@desig.DesignationName</option>
+                                    }
+                                </select>
+                            </div>
+                            <input type="hidden" asp-for="Form.Designation" id="Designation" />
+                            <span asp-validation-for="Form.DesignationId" class="text-danger small mt-1 d-block"></span>
                         </div>
                     </div>
 
@@ -184,10 +198,24 @@
             });
         });
 
+        function onDepartmentChange(sel) {
+            var name = $(sel).find('option:selected').data('name') || '';
+            document.getElementById('Department').value = name;
+        }
+
+        function onDesignationChange(sel) {
+            var name = $(sel).find('option:selected').data('name') || '';
+            document.getElementById('Designation').value = name;
+        }
+
         function openModal() {
             ErpApp.clearFieldErrors('#employeeForm');
             document.getElementById('employeeForm').reset();
             document.getElementById('Id').value = "0";
+            $('#DepartmentId').val('').trigger('change');
+            $('#DesignationId').val('').trigger('change');
+            document.getElementById('Department').value = "";
+            document.getElementById('Designation').value = "";
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-user-tie me-2"></i> Add Employee';
             document.getElementById('submitBtn').innerText = "Save Employee";
             bootstrapModal.show();
@@ -200,8 +228,29 @@
             document.getElementById('Id').value = window.getVal(e, 'id');
             document.getElementById('EmployeeCode').value = window.getVal(e, 'employeeCode');
             document.getElementById('EmployeeName').value = window.getVal(e, 'employeeName');
-            document.getElementById('Designation').value = window.getVal(e, 'designation') || "";
+            
+            var deptId = window.getVal(e, 'departmentId');
+            if (deptId && deptId > 0) {
+                $('#DepartmentId').val(deptId).trigger('change');
+            } else {
+                var deptText = window.getVal(e, 'department') || '';
+                var match = $('#DepartmentId option').filter(function () { return $(this).text().trim() === deptText.trim(); });
+                if (match.length > 0) $('#DepartmentId').val(match.val()).trigger('change');
+                else $('#DepartmentId').val('').trigger('change');
+            }
             document.getElementById('Department').value = window.getVal(e, 'department') || "";
+
+            var desigId = window.getVal(e, 'designationId');
+            if (desigId && desigId > 0) {
+                $('#DesignationId').val(desigId).trigger('change');
+            } else {
+                var desigText = window.getVal(e, 'designation') || '';
+                var match = $('#DesignationId option').filter(function () { return $(this).text().trim() === desigText.trim(); });
+                if (match.length > 0) $('#DesignationId').val(match.val()).trigger('change');
+                else $('#DesignationId').val('').trigger('change');
+            }
+            document.getElementById('Designation').value = window.getVal(e, 'designation') || "";
+
             document.getElementById('Mobile').value = window.getVal(e, 'mobile') || "";
             document.getElementById('Email').value = window.getVal(e, 'email') || "";
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square me-2"></i> Edit Employee';

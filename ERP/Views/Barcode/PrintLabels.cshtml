@@ -1,0 +1,123 @@
+@model BarcodeLabelPrintViewModel
+@{
+    Layout = null;
+    var isCompact = Model.LabelSize == "38x25mm";
+    var isCarton = Model.LabelSize == "100x50mm";
+    var labelWidthMm = isCompact ? 38 : (isCarton ? 100 : 50);
+    var labelHeightMm = isCompact ? 25 : (isCarton ? 50 : 25);
+    var expanded = new List<BarcodeLabelItemViewModel>();
+    foreach (var item in Model.SelectedLabels)
+    {
+        for (int i = 0; i < item.Quantity; i++)
+            expanded.Add(item);
+    }
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Print Barcode Labels (@Model.LabelSize)</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Arial, Helvetica, sans-serif; background: #f1f5f9; color: #0f172a; }
+        .toolbar { background: #0f172a; color: #fff; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+        .toolbar button, .toolbar a { padding: 7px 14px; border-radius: 6px; border: 0; font-weight: 600; cursor: pointer; text-decoration: none; font-size: 13px; }
+        .btn-print { background: #22c55e; color: #fff; }
+        .btn-back { background: #334155; color: #fff; }
+        .sheet-wrap { padding: 16px; display: flex; justify-content: center; }
+        .sheet-grid {
+            display: grid;
+            grid-template-columns: @(Model.ThermalMode ? "1fr" : $"repeat({Model.Columns}, {labelWidthMm}mm)");
+            gap: 4mm;
+            background: #fff;
+            padding: @(Model.ThermalMode ? "0" : "6mm");
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        .sticker {
+            width: @(labelWidthMm)mm;
+            min-height: @(labelHeightMm)mm;
+            border: 1px dashed #cbd5e1;
+            padding: 1.5mm 2mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            text-align: center;
+            background: #fff;
+            overflow: hidden;
+            page-break-inside: avoid;
+        }
+        .st-company { font-size: @(isCompact ? "6.5pt" : "7.5pt"); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+        .st-name { font-size: @(isCompact ? "7pt" : (isCarton ? "10pt" : "8pt")); font-weight: 700; line-height: 1.15; max-height: 2.3em; overflow: hidden; width: 100%; }
+        .st-meta { font-size: @(isCompact ? "6pt" : (isCarton ? "8.5pt" : "7pt")); color: #334155; font-family: monospace; white-space: nowrap; }
+        .st-bars { width: 100%; max-height: @(isCompact ? "9mm" : (isCarton ? "22mm" : "10mm")); overflow: hidden; }
+        .st-bars svg { width: 100%; height: @(isCompact ? "8mm" : (isCarton ? "20mm" : "9.5mm")); display: block; }
+        .st-num { font-family: monospace; font-size: @(isCompact ? "6.5pt" : (isCarton ? "9pt" : "7.5pt")); font-weight: 700; letter-spacing: 0.04em; }
+        @@media print {
+            body { background: #fff; }
+            .toolbar { display: none !important; }
+            .sheet-wrap { padding: 0; }
+            .sheet-grid { box-shadow: none; padding: @(Model.ThermalMode ? "0" : "2mm"); }
+            .sticker { border: none; @(Model.ThermalMode ? "page-break-after: always;" : "") }
+            @@page {
+                size: @(Model.ThermalMode ? $"{labelWidthMm}mm {labelHeightMm}mm" : "A4");
+                margin: @(Model.ThermalMode ? "0mm" : "6mm");
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="toolbar">
+        <div>
+            <strong>VMR Qubrix ERP &bull; Label Sheet</strong>
+            <span style="opacity:0.8; font-size:12px; margin-left:8px;">@expanded.Count label(s) &bull; @Model.LabelSize @(Model.ThermalMode ? "(Thermal Roll)" : $"({Model.Columns}-Col Grid)")</span>
+        </div>
+        <div style="display:flex; gap:8px;">
+            <a href="/Barcode/Labels" class="btn-back">Back to Designer</a>
+            <button type="button" class="btn-print" onclick="window.print()">Print Now</button>
+        </div>
+    </div>
+
+    <div class="sheet-wrap">
+        @if (expanded.Count == 0)
+        {
+            <div style="padding: 40px; background: #fff; border-radius: 8px; text-align: center;">
+                <p>No labels were selected for printing.</p>
+                <a href="/Barcode/Labels" style="color: #2563eb; font-weight: 600;">Choose Products &amp; Barcodes</a>
+            </div>
+        }
+        else
+        {
+            <div class="sheet-grid">
+                @foreach (var lbl in expanded)
+                {
+                    <div class="sticker">
+                        @if (Model.ShowCompanyName)
+                        {
+                            <div class="st-company">@Model.CompanyName</div>
+                        }
+                        @if (Model.ShowProductName)
+                        {
+                            <div class="st-name">@lbl.ProductName</div>
+                        }
+                        @if (Model.ShowProductCode || Model.ShowSellingPrice)
+                        {
+                            <div class="st-meta">
+                                @if (Model.ShowProductCode) { <span>@lbl.ProductCode</span> }
+                                @if (Model.ShowProductCode && Model.ShowSellingPrice) { <span> | </span> }
+                                @if (Model.ShowSellingPrice) { <strong>@Model.CurrencySymbol @lbl.SellingPrice.ToString("0.00")</strong> }
+                            </div>
+                        }
+                        <div class="st-bars">@Html.Raw(lbl.BarcodeSvg)</div>
+                        @if (Model.ShowBarcodeNumber)
+                        {
+                            <div class="st-num">@lbl.BarcodeValue</div>
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</body>
+</html>

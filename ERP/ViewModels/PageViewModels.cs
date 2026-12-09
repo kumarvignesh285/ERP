@@ -33,6 +33,8 @@ public sealed class ProductEditLookupViewModel : ProductLookupViewModel
     public int? UnitId { get; set; }
     [JsonPropertyName("warehouseId")]
     public int? WarehouseId { get; set; }
+    [JsonPropertyName("taxId")]
+    public int? TaxId { get; set; }
     [JsonPropertyName("mrp")]
     public decimal MRP { get; set; }
     [JsonPropertyName("minimumStock")]
@@ -43,6 +45,14 @@ public sealed class ProductEditLookupViewModel : ProductLookupViewModel
     public string? Description { get; set; }
     [JsonPropertyName("documentPath")]
     public string? DocumentPath { get; set; }
+    [JsonPropertyName("hsnCode")]
+    public string? HSNCode { get; set; }
+    [JsonPropertyName("barcode")]
+    public string? Barcode { get; set; }
+    [JsonPropertyName("barcodeType")]
+    public string BarcodeType { get; set; } = "Code 128";
+    [JsonPropertyName("isBarcodeEnabled")]
+    public bool IsBarcodeEnabled { get; set; } = true;
 }
 
 public sealed class LedgerLookupViewModel
@@ -61,9 +71,14 @@ public sealed class SalesPageViewModel<TItem>
 {
     public List<TItem> Items { get; set; } = new();
     public List<Customer> Customers { get; set; } = new();
+    public List<SalesQuotation> Quotations { get; set; } = new();
+    public List<SalesOrder> Orders { get; set; } = new();
+    public List<DeliveryChallan> Challans { get; set; } = new();
+    public List<SalesInvoice> Invoices { get; set; } = new();
     public List<ProductLookupViewModel> ProductLookups { get; set; } = new();
     public List<Warehouse> Warehouses { get; set; } = new();
     public List<Category> Categories { get; set; } = new();
+    public List<Employee> Salespersons { get; set; } = new();
     public TItem? Form { get; set; }
 }
 
@@ -71,10 +86,46 @@ public sealed class PurchasePageViewModel<TItem>
 {
     public List<TItem> Items { get; set; } = new();
     public List<Supplier> Suppliers { get; set; } = new();
+    public List<PurchaseOrder> Orders { get; set; } = new();
+    public List<GoodsReceiptNote> GRNs { get; set; } = new();
+    public List<PurchaseInvoice> Invoices { get; set; } = new();
     public List<ProductLookupViewModel> ProductLookups { get; set; } = new();
     public List<Warehouse> Warehouses { get; set; } = new();
     public List<Category> Categories { get; set; } = new();
+    public List<Employee> Salespersons { get; set; } = new();
     public TItem? Form { get; set; }
+}
+
+public class ReturnItemDto
+{
+    public int ProductId { get; set; }
+    public string ProductCode { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public string? UnitName { get; set; }
+    public decimal InvoicedQuantity { get; set; }
+    public decimal PreviouslyReturnedQuantity { get; set; }
+    public decimal AvailableReturnQuantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal TaxPercentage { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal Amount { get; set; }
+}
+
+public class OrderItemPendingDto
+{
+    public int ProductId { get; set; }
+    public string ProductCode { get; set; } = string.Empty;
+    public string ProductName { get; set; } = string.Empty;
+    public string? UnitName { get; set; }
+    public decimal OrderedQuantity { get; set; }
+    public decimal FulfilledQuantity { get; set; }
+    public decimal PendingQuantity { get; set; }
+    public decimal Rate { get; set; }
+    public decimal Discount { get; set; }
+    public decimal TaxPercentage { get; set; }
+    public decimal TaxAmount { get; set; }
+    public decimal Amount { get; set; }
+    public int SortOrder { get; set; }
 }
 
 public sealed class InventoryPageViewModel<TItem>
@@ -83,6 +134,7 @@ public sealed class InventoryPageViewModel<TItem>
     public List<ProductLookupViewModel> ProductLookups { get; set; } = new();
     public List<Warehouse> Warehouses { get; set; } = new();
     public List<Category> Categories { get; set; } = new();
+    public List<Employee> Salespersons { get; set; } = new();
     public TItem? Form { get; set; }
 }
 
@@ -93,8 +145,10 @@ public sealed class ProductPageViewModel
     public List<Brand> Brands { get; set; } = new();
     public List<Unit> Units { get; set; } = new();
     public List<Warehouse> Warehouses { get; set; } = new();
+    public List<Tax> Taxes { get; set; } = new();
     public List<ProductEditLookupViewModel> ProductEditLookups { get; set; } = new();
     public ProductInputModel Form { get; set; } = new();
+    public BarcodeProductSettingsModel BarcodeSettings { get; set; } = new();
 }
 
 public sealed class LedgerPageViewModel
@@ -115,14 +169,22 @@ public sealed class VoucherPageViewModel
 {
     public List<Voucher> Vouchers { get; set; } = new();
     public List<LedgerLookupViewModel> LedgerLookups { get; set; } = new();
+    public List<PaymentMode> PaymentModes { get; set; } = new();
     public Voucher Form { get; set; } = new();
 }
 
 public sealed class BookPageViewModel
 {
     public List<VoucherItem> Items { get; set; } = new();
+    public List<BookEntryDto> Entries { get; set; } = new();
     public string StartDate { get; set; } = string.Empty;
     public string EndDate { get; set; } = string.Empty;
+    public decimal OpeningBalance { get; set; }
+    public decimal TotalDebit { get; set; }
+    public decimal TotalCredit { get; set; }
+    public decimal ClosingBalance { get; set; }
+    public int? SelectedBankId { get; set; }
+    public List<Ledger> BankLedgers { get; set; } = new();
 }
 
 public sealed class AccountingReportsViewModel
@@ -208,6 +270,7 @@ public sealed class UserPermissionsPageViewModel
 public sealed class LeadsPageViewModel
 {
     public List<Lead> Leads { get; set; } = new();
+    public List<Employee> Employees { get; set; } = new();
     public Lead Form { get; set; } = new();
 }
 

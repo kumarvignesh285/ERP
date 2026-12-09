@@ -55,30 +55,89 @@ public class InventoryReportService : IInventoryReportService
 
     public async Task<List<CurrentStockDto>> GetCurrentStockReportAsync(ReportFilterViewModel filter, CancellationToken ct = default)
     {
-        var query = GetBaseProductQuery(filter);
+        var whId = filter.WarehouseId;
+        var filterCopy = new ReportFilterViewModel
+        {
+            CategoryId = filter.CategoryId,
+            BrandId = filter.BrandId,
+            ProductId = filter.ProductId,
+            SearchTerm = filter.SearchTerm
+        };
 
-        return await query
+        var query = GetBaseProductQuery(filterCopy)
             .Include(p => p.Category)
             .Include(p => p.Brand)
             .Include(p => p.Unit)
-            .Include(p => p.Warehouse)
-            .OrderBy(p => p.ProductName)
-            .Select(p => new CurrentStockDto
+            .Include(p => p.Warehouse);
+
+        var products = await query.OrderBy(p => p.ProductName).ToListAsync(ct);
+
+        if (whId.HasValue && whId.Value > 0)
+        {
+            var targetWh = await _context.Warehouses.AsNoTracking().FirstOrDefaultAsync(w => w.Id == whId.Value, ct);
+            var whName = targetWh?.WarehouseName ?? "Warehouse";
+
+            var txQuery = _context.StockTransactions.AsNoTracking().Where(t => t.IsActive);
+            if (ActiveCompanyId.HasValue && ActiveCompanyId.Value > 0)
+                txQuery = txQuery.Where(t => t.CompanyId == ActiveCompanyId.Value);
+
+            var txs = await txQuery.ToListAsync(ct);
+            var whStockByProduct = txs
+                .Where(t => t.WarehouseId == whId.Value)
+                .GroupBy(t => t.ProductId)
+                .ToDictionary(g => g.Key, g => g.Sum(t => t.Quantity));
+
+            var productsWithOpeningTx = txs
+                .Where(t => t.TransactionType == "Opening")
+                .Select(t => t.ProductId)
+                .ToHashSet();
+
+            var result = new List<CurrentStockDto>();
+            foreach (var p in products)
             {
-                ProductId = p.Id,
-                ProductCode = p.ProductCode,
-                ProductName = p.ProductName,
-                CategoryName = p.Category != null ? p.Category.CategoryName : "Uncategorized",
-                BrandName = p.Brand != null ? p.Brand.BrandName : "Unbranded",
-                WarehouseName = p.Warehouse != null ? p.Warehouse.WarehouseName : "Main Store",
-                UnitName = p.Unit != null ? p.Unit.UnitName : "Nos",
-                CurrentStock = p.CurrentStock,
-                MinimumStock = p.MinimumStock,
-                ReorderLevel = p.ReorderLevel,
-                PurchasePrice = p.PurchasePrice,
-                SalesPrice = p.SalesPrice
-            })
-            .ToListAsync(ct);
+                decimal stock = whStockByProduct.TryGetValue(p.Id, out var s) ? s : 0m;
+                if (p.WarehouseId == whId.Value && p.OpeningStock != 0 && !productsWithOpeningTx.Contains(p.Id))
+                {
+                    stock += p.OpeningStock;
+                }
+
+                if (p.WarehouseId == whId.Value || whStockByProduct.ContainsKey(p.Id))
+                {
+                    result.Add(new CurrentStockDto
+                    {
+                        ProductId = p.Id,
+                        ProductCode = p.ProductCode,
+                        ProductName = p.ProductName,
+                        CategoryName = p.Category != null ? p.Category.CategoryName : "Uncategorized",
+                        BrandName = p.Brand != null ? p.Brand.BrandName : "Unbranded",
+                        WarehouseName = whName,
+                        UnitName = p.Unit != null ? p.Unit.UnitName : "Nos",
+                        CurrentStock = stock,
+                        MinimumStock = p.MinimumStock,
+                        ReorderLevel = p.ReorderLevel,
+                        PurchasePrice = p.PurchasePrice,
+                        SalesPrice = p.SalesPrice
+                    });
+                }
+            }
+            return result;
+        }
+
+        return products.Select(p => new CurrentStockDto
+        {
+            ProductId = p.Id,
+            ProductCode = p.ProductCode,
+            ProductName = p.ProductName,
+            CategoryName = p.Category != null ? p.Category.CategoryName : "Uncategorized",
+            BrandName = p.Brand != null ? p.Brand.BrandName : "Unbranded",
+            WarehouseName = p.Warehouse != null ? p.Warehouse.WarehouseName : "Main Store",
+            UnitName = p.Unit != null ? p.Unit.UnitName : "Nos",
+            CurrentStock = p.CurrentStock,
+            MinimumStock = p.MinimumStock,
+            ReorderLevel = p.ReorderLevel,
+            PurchasePrice = p.PurchasePrice,
+            SalesPrice = p.SalesPrice
+        }).ToList();
     }
 
     public async Task<List<CurrentStockDto>> GetLowStockReportAsync(ReportFilterViewModel filter, CancellationToken ct = default)
@@ -157,12 +216,13 @@ public class InventoryReportService : IInventoryReportService
             txQuery = txQuery.Where(t => t.WarehouseId == warehouseId.Value);
 
         // Historical Opening Balance up to fromDate:
-        // product.OpeningStock + sum of all transactions before fromDate
+        // product.OpeningStock (if not already logged as transaction) + sum of all transactions before fromDate
         var priorTxSum = await txQuery
             .Where(t => t.TransactionDate < from)
             .SumAsync(t => (decimal?)t.Quantity, ct) ?? 0m;
 
-        decimal initialBalance = product.OpeningStock + priorTxSum;
+        var hasOpeningTx = await txQuery.AnyAsync(t => t.TransactionType == "Opening", ct);
+        decimal initialBalance = (hasOpeningTx ? 0m : product.OpeningStock) + priorTxSum;
 
         var periodTxs = await txQuery
             .Where(t => t.TransactionDate >= from && t.TransactionDate <= to)
@@ -226,6 +286,12 @@ public class InventoryReportService : IInventoryReportService
             .Select(g => new { ProductId = g.Key, PriorSum = g.Sum(x => x.Quantity) })
             .ToDictionaryAsync(x => x.ProductId, x => x.PriorSum, ct);
 
+        var productsWithOpeningTx = (await txQuery
+            .Where(t => t.TransactionType == "Opening")
+            .Select(t => t.ProductId)
+            .Distinct()
+            .ToListAsync(ct)).ToHashSet();
+
         // Period movements by product
         var periodTxs = await txQuery
             .Where(t => t.TransactionDate >= fromDate && t.TransactionDate <= toDate)
@@ -242,7 +308,7 @@ public class InventoryReportService : IInventoryReportService
         foreach (var p in products)
         {
             priorTxs.TryGetValue(p.Id, out var priorQty);
-            decimal opening = p.OpeningStock + priorQty;
+            decimal opening = (productsWithOpeningTx.Contains(p.Id) ? 0m : p.OpeningStock) + priorQty;
 
             decimal inward = 0m;
             decimal outward = 0m;
@@ -544,12 +610,25 @@ public class InventoryReportService : IInventoryReportService
     {
         var query = GetBaseProductQuery(filter);
 
-        var totalProducts = await query.CountAsync(ct);
-        var totalStockQty = await query.SumAsync(p => (decimal?)p.CurrentStock, ct) ?? 0m;
-        var totalValuation = await query.SumAsync(p => (decimal?)(p.CurrentStock * p.PurchasePrice), ct) ?? 0m;
-        var salesValuation = await query.SumAsync(p => (decimal?)(p.CurrentStock * p.SalesPrice), ct) ?? 0m;
-        var lowStockCount = await query.CountAsync(p => p.CurrentStock > 0 && (p.CurrentStock <= p.MinimumStock || p.CurrentStock <= p.ReorderLevel), ct);
-        var outOfStockCount = await query.CountAsync(p => p.CurrentStock <= 0, ct);
+        var stats = await query
+            .GroupBy(_ => 1)
+            .Select(g => new
+            {
+                TotalProducts = g.Count(),
+                TotalStockQty = g.Sum(p => (decimal?)p.CurrentStock) ?? 0m,
+                TotalValuation = g.Sum(p => (decimal?)(p.CurrentStock * p.PurchasePrice)) ?? 0m,
+                SalesValuation = g.Sum(p => (decimal?)(p.CurrentStock * p.SalesPrice)) ?? 0m,
+                LowStockCount = g.Count(p => p.CurrentStock > 0 && (p.CurrentStock <= p.MinimumStock || p.CurrentStock <= p.ReorderLevel)),
+                OutOfStockCount = g.Count(p => p.CurrentStock <= 0)
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var totalProducts = stats?.TotalProducts ?? 0;
+        var totalStockQty = stats?.TotalStockQty ?? 0m;
+        var totalValuation = stats?.TotalValuation ?? 0m;
+        var salesValuation = stats?.SalesValuation ?? 0m;
+        var lowStockCount = stats?.LowStockCount ?? 0;
+        var outOfStockCount = stats?.OutOfStockCount ?? 0;
 
         return new List<ReportSummaryCard>
         {

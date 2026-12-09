@@ -58,7 +58,7 @@
                         <th>Email</th>
                         <th>GSTIN</th>
                         <th>City</th>
-                        <th>Balance</th>
+                        <th class="text-end">Balance</th>
                         <th class="text-center no-print">Actions</th>
                     </tr>
                 </thead>
@@ -72,8 +72,8 @@
                             <td>@c.Email</td>
                             <td><span class="font-monospace fs-8 text-uppercase">@(string.IsNullOrEmpty(c.GSTNumber) ? "-" : c.GSTNumber)</span></td>
                             <td>@c.City</td>
-                            <td><span class="fw-semibold">₹@c.OpeningBalance.ToString("N2")</span> <small class="text-muted">(@c.BalanceType)</small></td>
-                            <td class="text-center no-print">
+                            <td class="text-end"><span class="fw-semibold">₹@c.OpeningBalance.ToString("N2")</span> <small class="text-muted">(@c.BalanceType)</small></td>
+                            <td class="text-center no-print text-nowrap">
                                 <div class="btn-group">
                                     @if (canEdit)
                                     {
@@ -177,8 +177,14 @@
                             <span asp-validation-for="Form.City" class="text-danger small mt-1 d-block"></span>
                         </div>
                         <div class="col-12 col-sm-4">
-                            <label asp-for="Form.State" class="form-label fw-semibold text-dark">State</label>
-                            <input asp-for="Form.State" id="State" class="form-control" placeholder="Tamil Nadu" />
+                            <label asp-for="Form.State" class="form-label fw-semibold text-dark">State (GST)</label>
+                            <select asp-for="Form.State" id="State" class="form-select select2">
+                                <option value="">-- Select State --</option>
+                                @foreach (var s in Model.States)
+                                {
+                                    <option value="@s.Name" data-code="@s.Code">@s.Code - @s.Name</option>
+                                }
+                            </select>
                             <span asp-validation-for="Form.State" class="text-danger small mt-1 d-block"></span>
                         </div>
                         <div class="col-12 col-sm-4">
@@ -220,6 +226,7 @@
             ErpApp.clearFieldErrors('#customerForm');
             document.getElementById('customerForm').reset();
             document.getElementById('Id').value = "0";
+            $('#State').val('').trigger('change');
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-user-plus me-2"></i> Add Customer';
             document.getElementById('submitBtn').innerText = "Save Customer";
             bootstrapModal.show();
@@ -238,7 +245,8 @@
             document.getElementById('GSTNumber').value = window.getVal(customer, 'gstNumber') || "";
             document.getElementById('Address').value = window.getVal(customer, 'address') || "";
             document.getElementById('City').value = window.getVal(customer, 'city') || "";
-            document.getElementById('State').value = window.getVal(customer, 'state') || "";
+            var stateVal = window.getVal(customer, 'state') || "";
+            $('#State').val(stateVal).trigger('change');
             document.getElementById('CreditLimit').value = window.getVal(customer, 'creditLimit') || 0;
             document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square me-2"></i> Edit Customer';
             document.getElementById('submitBtn').innerText = "Save Changes";

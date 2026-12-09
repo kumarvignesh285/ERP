@@ -20,6 +20,8 @@ public class ReportExportService : IReportExportService
         try
         {
             QuestPDF.Settings.License = LicenseType.Community;
+            QuestPDF.Settings.ThrowOnMissingFontFamilies = false;
+            QuestPDF.Settings.UseSystemFonts = true;
         }
         catch { }
     }
@@ -192,7 +194,7 @@ public class ReportExportService : IReportExportService
             {
                 page.Size(isLandscape ? PageSizes.A4.Landscape() : PageSizes.A4);
                 page.Margin(20);
-                page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Arial"));
+                page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Arial", "DejaVu Sans", "Liberation Sans", "Segoe UI", "sans-serif"));
 
                 page.Header().Element(headerContainer =>
                 {

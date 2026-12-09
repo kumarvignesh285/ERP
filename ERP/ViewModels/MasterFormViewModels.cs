@@ -45,6 +45,10 @@ public class CustomerInputModel
     [MaxLength(100)]
     public string? State { get; set; }
 
+    [MaxLength(10)]
+    [Display(Name = "State Code")]
+    public string? StateCode { get; set; }
+
     [Range(0, double.MaxValue, ErrorMessage = "Credit limit must be a positive number")]
     [Display(Name = "Credit Limit")]
     public decimal CreditLimit { get; set; }
@@ -97,6 +101,10 @@ public class SupplierInputModel
     [MaxLength(100)]
     public string? State { get; set; }
 
+    [MaxLength(10)]
+    [Display(Name = "State Code")]
+    public string? StateCode { get; set; }
+
     [Display(Name = "Opening Balance")]
     public decimal OpeningBalance { get; set; }
 
@@ -137,6 +145,13 @@ public class ProductInputModel
     [MaxLength(100)]
     public string? Barcode { get; set; }
 
+    [MaxLength(30)]
+    [Display(Name = "Barcode Type")]
+    public string BarcodeType { get; set; } = "Code 128";
+
+    [Display(Name = "Enable Barcode")]
+    public bool IsBarcodeEnabled { get; set; } = true;
+
     [Range(0, double.MaxValue, ErrorMessage = "Purchase price must be positive")]
     [Display(Name = "Purchase Price")]
     public decimal PurchasePrice { get; set; }
@@ -151,6 +166,9 @@ public class ProductInputModel
     [Range(0, 100, ErrorMessage = "GST rate must be between 0% and 100%")]
     [Display(Name = "GST Rate (%)")]
     public decimal GSTPercentage { get; set; } = 18;
+
+    [Display(Name = "Tax Master")]
+    public int? TaxId { get; set; }
 
     [Display(Name = "Minimum Stock Alert")]
     public decimal MinimumStock { get; set; }
@@ -205,6 +223,10 @@ public class WarehouseInputModel
 
     [MaxLength(100)]
     public string? State { get; set; }
+
+    [MaxLength(10)]
+    [Display(Name = "State Code")]
+    public string? StateCode { get; set; }
 
     [MaxLength(20)]
     public string? Phone { get; set; }
@@ -315,6 +337,12 @@ public class EmployeeInputModel
     [Display(Name = "Employee Name")]
     public string EmployeeName { get; set; } = string.Empty;
 
+    [Display(Name = "Department")]
+    public int? DepartmentId { get; set; }
+
+    [Display(Name = "Designation")]
+    public int? DesignationId { get; set; }
+
     [MaxLength(100)]
     [Display(Name = "Designation")]
     public string? Designation { get; set; }
@@ -352,6 +380,9 @@ public class AccountGroupInputModel
     [MaxLength(500)]
     [Display(Name = "Description")]
     public string? Description { get; set; }
+
+    [Display(Name = "Parent Group")]
+    public int? ParentGroupId { get; set; }
 
     public bool IsActive { get; set; } = true;
 }
@@ -439,12 +470,14 @@ public class PaymentModeInputModel
 public class CustomerPageViewModel
 {
     public List<Customer> Customers { get; set; } = new();
+    public List<(string Code, string Name)> States { get; set; } = new();
     public CustomerInputModel Form { get; set; } = new();
 }
 
 public class SupplierPageViewModel
 {
     public List<Supplier> Suppliers { get; set; } = new();
+    public List<(string Code, string Name)> States { get; set; } = new();
     public SupplierInputModel Form { get; set; } = new();
 }
 
@@ -457,6 +490,7 @@ public class WarehousePageViewModel
 public class CategoryPageViewModel
 {
     public List<Category> Categories { get; set; } = new();
+    public List<Category> ParentCategories { get; set; } = new();
     public CategoryInputModel Form { get; set; } = new();
 }
 
@@ -472,15 +506,72 @@ public class UnitPageViewModel
     public UnitInputModel Form { get; set; } = new();
 }
 
+public class DepartmentInputModel
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "Department name is required"), MaxLength(100)]
+    [Display(Name = "Department Name")]
+    public string DepartmentName { get; set; } = string.Empty;
+
+    public string Name { get => DepartmentName; set => DepartmentName = value; }
+
+    [MaxLength(20)]
+    [Display(Name = "Department Code")]
+    public string? DepartmentCode { get; set; }
+
+    [MaxLength(500)]
+    [Display(Name = "Description")]
+    public string? Description { get; set; }
+
+    public bool IsActive { get; set; } = true;
+}
+
+public class DepartmentPageViewModel
+{
+    public List<Department> Departments { get; set; } = new();
+    public DepartmentInputModel Form { get; set; } = new();
+}
+
+public class DesignationInputModel
+{
+    public int Id { get; set; }
+
+    [Required(ErrorMessage = "Designation name is required"), MaxLength(100)]
+    [Display(Name = "Designation Name")]
+    public string DesignationName { get; set; } = string.Empty;
+
+    public string Name { get => DesignationName; set => DesignationName = value; }
+
+    [MaxLength(20)]
+    [Display(Name = "Designation Code")]
+    public string? DesignationCode { get; set; }
+
+    [MaxLength(500)]
+    [Display(Name = "Description")]
+    public string? Description { get; set; }
+
+    public bool IsActive { get; set; } = true;
+}
+
+public class DesignationPageViewModel
+{
+    public List<Designation> Designations { get; set; } = new();
+    public DesignationInputModel Form { get; set; } = new();
+}
+
 public class EmployeePageViewModel
 {
     public List<Employee> Employees { get; set; } = new();
+    public List<Department> Departments { get; set; } = new();
+    public List<Designation> Designations { get; set; } = new();
     public EmployeeInputModel Form { get; set; } = new();
 }
 
 public class AccountGroupPageViewModel
 {
     public List<AccountGroup> AccountGroups { get; set; } = new();
+    public List<AccountGroup> ParentGroups { get; set; } = new();
     public AccountGroupInputModel Form { get; set; } = new();
 }
 

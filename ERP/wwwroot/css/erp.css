@@ -7,6 +7,9 @@
 
 :root, [data-theme="light"] {
     --primary: #2563eb;
+    --primary-rgb: 37, 99, 235;
+    --bs-primary: #2563eb;
+    --bs-primary-rgb: 37, 99, 235;
     --primary-dark: #1d4ed8;
     --primary-light: #eff6ff;
     --secondary: #10b981;
@@ -33,6 +36,9 @@
 
 [data-theme="dark"] {
     --primary: #3b82f6;
+    --primary-rgb: 59, 130, 246;
+    --bs-primary: #3b82f6;
+    --bs-primary-rgb: 59, 130, 246;
     --primary-dark: #60a5fa;
     --primary-light: rgba(59, 130, 246, 0.15);
     --secondary: #34d399;
@@ -55,6 +61,9 @@
 
 [data-theme="emerald"] {
     --primary: #059669;
+    --primary-rgb: 5, 150, 105;
+    --bs-primary: #059669;
+    --bs-primary-rgb: 5, 150, 105;
     --primary-dark: #047857;
     --primary-light: #ecfdf5;
     --secondary: #0ea5e9;
@@ -77,6 +86,9 @@
 
 [data-theme="indigo"] {
     --primary: #6366f1;
+    --primary-rgb: 99, 102, 241;
+    --bs-primary: #6366f1;
+    --bs-primary-rgb: 99, 102, 241;
     --primary-dark: #4f46e5;
     --primary-light: #e0e7ff;
     --secondary: #ec4899;
@@ -1068,9 +1080,64 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
     color: var(--text-secondary) !important;
 }
 
+/* Base .bg-primary uses theme primary with CSS variable opacity support */
 .bg-primary {
-    background-color: var(--primary) !important;
+    --bs-bg-opacity: 1;
+    background-color: rgba(var(--primary-rgb, 37, 99, 235), var(--bs-bg-opacity, 1)) !important;
+}
+
+/* Solid bg-primary text color (only when NOT using bg-opacity) */
+.bg-primary:not([class*="bg-opacity-"]):not(.bg-primary-subtle) {
     color: #ffffff !important;
+}
+
+/* Translucent bg-primary with opacity modifiers (bg-opacity-10, bg-opacity-25, etc.) */
+.bg-primary[class*="bg-opacity-"],
+.bg-primary.bg-opacity-10,
+.bg-opacity-10.bg-primary {
+    --bs-bg-opacity: 0.1 !important;
+    background-color: rgba(var(--primary-rgb, 37, 99, 235), 0.1) !important;
+    color: inherit !important;
+}
+
+.bg-primary.bg-opacity-20,
+.bg-opacity-20.bg-primary {
+    --bs-bg-opacity: 0.2 !important;
+    background-color: rgba(var(--primary-rgb, 37, 99, 235), 0.2) !important;
+    color: inherit !important;
+}
+
+.bg-primary.bg-opacity-25,
+.bg-opacity-25.bg-primary {
+    --bs-bg-opacity: 0.25 !important;
+    background-color: rgba(var(--primary-rgb, 37, 99, 235), 0.25) !important;
+    color: inherit !important;
+}
+
+.bg-primary.bg-opacity-50,
+.bg-opacity-50.bg-primary {
+    --bs-bg-opacity: 0.5 !important;
+    background-color: rgba(var(--primary-rgb, 37, 99, 235), 0.5) !important;
+    color: inherit !important;
+}
+
+.bg-primary-subtle {
+    background-color: rgba(var(--primary-rgb, 37, 99, 235), 0.1) !important;
+    color: var(--primary) !important;
+}
+
+/* Base subtle utilities */
+.bg-info-subtle {
+    background-color: rgba(14, 165, 233, 0.1) !important;
+}
+.bg-success-subtle {
+    background-color: rgba(16, 185, 129, 0.1) !important;
+}
+.bg-warning-subtle {
+    background-color: rgba(245, 158, 11, 0.1) !important;
+}
+.bg-danger-subtle {
+    background-color: rgba(239, 68, 68, 0.1) !important;
 }
 
 .bg-light {
@@ -1079,6 +1146,158 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
 
 .border, .border-bottom, .border-top, .border-start, .border-end {
     border-color: var(--border) !important;
+}
+
+/* ==========================================
+   REPORT & KPI SUMMARY CARDS SYSTEM
+   ========================================== */
+.report-summary-cards .card {
+    border-radius: var(--radius) !important;
+    transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    border: 1px solid transparent !important;
+    margin-bottom: 0 !important;
+}
+
+.report-summary-cards .card:hover {
+    transform: translateY(-2px) !important;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Consistent typography inside summary cards */
+.report-summary-cards .card .text-muted {
+    color: var(--text-secondary) !important;
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+}
+
+.report-summary-cards .card h4 {
+    font-family: var(--font-heading) !important;
+    font-size: 1.25rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+}
+
+/* Card color themes with matching soft borders and balanced contrast */
+.card.bg-primary.bg-opacity-10,
+.report-summary-cards .card.bg-primary.bg-opacity-10 {
+    background-color: rgba(var(--primary-rgb, 37, 99, 235), 0.08) !important;
+    border-color: rgba(var(--primary-rgb, 37, 99, 235), 0.18) !important;
+}
+.card.bg-primary.bg-opacity-10 h4,
+.card.bg-primary.bg-opacity-10 .text-primary,
+.report-summary-cards .card.bg-primary.bg-opacity-10 h4,
+.report-summary-cards .card.bg-primary.bg-opacity-10 .text-primary {
+    color: var(--primary) !important;
+}
+
+.card.bg-info.bg-opacity-10,
+.report-summary-cards .card.bg-info.bg-opacity-10 {
+    background-color: rgba(14, 165, 233, 0.08) !important;
+    border-color: rgba(14, 165, 233, 0.18) !important;
+}
+.card.bg-info.bg-opacity-10 h4,
+.card.bg-info.bg-opacity-10 .text-info,
+.report-summary-cards .card.bg-info.bg-opacity-10 h4,
+.report-summary-cards .card.bg-info.bg-opacity-10 .text-info {
+    color: #0284c7 !important;
+}
+
+.card.bg-success.bg-opacity-10,
+.report-summary-cards .card.bg-success.bg-opacity-10 {
+    background-color: rgba(16, 185, 129, 0.08) !important;
+    border-color: rgba(16, 185, 129, 0.18) !important;
+}
+.card.bg-success.bg-opacity-10 h4,
+.card.bg-success.bg-opacity-10 .text-success,
+.report-summary-cards .card.bg-success.bg-opacity-10 h4,
+.report-summary-cards .card.bg-success.bg-opacity-10 .text-success {
+    color: #059669 !important;
+}
+
+.card.bg-warning.bg-opacity-10,
+.report-summary-cards .card.bg-warning.bg-opacity-10 {
+    background-color: rgba(245, 158, 11, 0.08) !important;
+    border-color: rgba(245, 158, 11, 0.22) !important;
+}
+.card.bg-warning.bg-opacity-10 h4,
+.card.bg-warning.bg-opacity-10 .text-warning,
+.report-summary-cards .card.bg-warning.bg-opacity-10 h4,
+.report-summary-cards .card.bg-warning.bg-opacity-10 .text-warning {
+    color: #d97706 !important;
+}
+
+.card.bg-danger.bg-opacity-10,
+.report-summary-cards .card.bg-danger.bg-opacity-10 {
+    background-color: rgba(239, 68, 68, 0.08) !important;
+    border-color: rgba(239, 68, 68, 0.18) !important;
+}
+.card.bg-danger.bg-opacity-10 h4,
+.card.bg-danger.bg-opacity-10 .text-danger,
+.report-summary-cards .card.bg-danger.bg-opacity-10 h4,
+.report-summary-cards .card.bg-danger.bg-opacity-10 .text-danger {
+    color: #dc2626 !important;
+}
+
+/* Dark mode adjustments for summary cards */
+[data-theme="dark"] .card.bg-primary.bg-opacity-10,
+[data-theme="dark"] .report-summary-cards .card.bg-primary.bg-opacity-10 {
+    background-color: rgba(59, 130, 246, 0.15) !important;
+    border-color: rgba(59, 130, 246, 0.25) !important;
+}
+[data-theme="dark"] .card.bg-primary.bg-opacity-10 h4,
+[data-theme="dark"] .card.bg-primary.bg-opacity-10 .text-primary,
+[data-theme="dark"] .report-summary-cards .card.bg-primary.bg-opacity-10 h4,
+[data-theme="dark"] .report-summary-cards .card.bg-primary.bg-opacity-10 .text-primary {
+    color: #60a5fa !important;
+}
+
+[data-theme="dark"] .card.bg-info.bg-opacity-10,
+[data-theme="dark"] .report-summary-cards .card.bg-info.bg-opacity-10 {
+    background-color: rgba(14, 165, 233, 0.15) !important;
+    border-color: rgba(14, 165, 233, 0.25) !important;
+}
+[data-theme="dark"] .card.bg-info.bg-opacity-10 h4,
+[data-theme="dark"] .card.bg-info.bg-opacity-10 .text-info,
+[data-theme="dark"] .report-summary-cards .card.bg-info.bg-opacity-10 h4,
+[data-theme="dark"] .report-summary-cards .card.bg-info.bg-opacity-10 .text-info {
+    color: #38bdf8 !important;
+}
+
+[data-theme="dark"] .card.bg-success.bg-opacity-10,
+[data-theme="dark"] .report-summary-cards .card.bg-success.bg-opacity-10 {
+    background-color: rgba(16, 185, 129, 0.15) !important;
+    border-color: rgba(16, 185, 129, 0.25) !important;
+}
+[data-theme="dark"] .card.bg-success.bg-opacity-10 h4,
+[data-theme="dark"] .card.bg-success.bg-opacity-10 .text-success,
+[data-theme="dark"] .report-summary-cards .card.bg-success.bg-opacity-10 h4,
+[data-theme="dark"] .report-summary-cards .card.bg-success.bg-opacity-10 .text-success {
+    color: #34d399 !important;
+}
+
+[data-theme="dark"] .card.bg-warning.bg-opacity-10,
+[data-theme="dark"] .report-summary-cards .card.bg-warning.bg-opacity-10 {
+    background-color: rgba(245, 158, 11, 0.15) !important;
+    border-color: rgba(245, 158, 11, 0.28) !important;
+}
+[data-theme="dark"] .card.bg-warning.bg-opacity-10 h4,
+[data-theme="dark"] .card.bg-warning.bg-opacity-10 .text-warning,
+[data-theme="dark"] .report-summary-cards .card.bg-warning.bg-opacity-10 h4,
+[data-theme="dark"] .report-summary-cards .card.bg-warning.bg-opacity-10 .text-warning {
+    color: #fbbf24 !important;
+}
+
+[data-theme="dark"] .card.bg-danger.bg-opacity-10,
+[data-theme="dark"] .report-summary-cards .card.bg-danger.bg-opacity-10 {
+    background-color: rgba(239, 68, 68, 0.15) !important;
+    border-color: rgba(239, 68, 68, 0.25) !important;
+}
+[data-theme="dark"] .card.bg-danger.bg-opacity-10 h4,
+[data-theme="dark"] .card.bg-danger.bg-opacity-10 .text-danger,
+[data-theme="dark"] .report-summary-cards .card.bg-danger.bg-opacity-10 h4,
+[data-theme="dark"] .report-summary-cards .card.bg-danger.bg-opacity-10 .text-danger {
+    color: #f87171 !important;
 }
 
 .modal-header.bg-primary {
@@ -1369,10 +1588,69 @@ body.sidebar-open .sidebar-backdrop {
     transform: scale(1.1) !important;
 }
 
+/* Table alignment & wrapping rules */
+.table th.text-end,
+.table td.text-end,
+.datatable th.text-end,
+.datatable td.text-end {
+    text-align: right !important;
+}
+.table th.text-center,
+.table td.text-center,
+.datatable th.text-center,
+.datatable td.text-center {
+    text-align: center !important;
+}
+.table th.text-start,
+.table td.text-start,
+.datatable th.text-start,
+.datatable td.text-start {
+    text-align: left !important;
+}
+.table th.text-nowrap,
+.table td.text-nowrap,
+.datatable th.text-nowrap,
+.datatable td.text-nowrap,
+.table th.actions-col,
+.table td.actions-col {
+    white-space: nowrap !important;
+}
+
 /* ── Length dropdown ── */
 .dataTables_length {
     margin: 0 !important;
-    display: none !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 0.5rem;
+    font-size: 0.85rem !important;
+    color: var(--text-secondary) !important;
+    font-weight: 500 !important;
+}
+
+.dataTables_length select {
+    padding: 0.35rem 1.8rem 0.35rem 0.65rem !important;
+    font-size: 0.82rem !important;
+    border-radius: 8px !important;
+    border: 1.5px solid var(--border) !important;
+    background-color: var(--surface) !important;
+    color: var(--text-primary) !important;
+    outline: none !important;
+    height: 38px !important;
+    cursor: pointer !important;
+    font-family: var(--font-body) !important;
+    transition: var(--transition) !important;
+}
+
+.dataTables_length select:focus {
+    border-color: var(--primary) !important;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+    background-color: var(--surface) !important;
+}
+
+.dt-length-wrap {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
 }
 
 /* ── Responsive overrides for small screens ── */
@@ -1448,6 +1726,25 @@ body.sidebar-open .sidebar-backdrop {
 }
 .select2-container--default .select2-selection--single .select2-selection__arrow {
     height: 40px !important;
+}
+
+/* Fix Select2 inside Bootstrap 5 input-group */
+.input-group > .select2-container {
+    flex: 1 1 auto !important;
+    width: 1% !important;
+}
+.input-group > .select2-container .select2-selection--single {
+    height: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+}
+.input-group > .select2-container:not(:first-child) .select2-selection {
+    border-top-left-radius: 0 !important;
+    border-bottom-left-radius: 0 !important;
+}
+.input-group > .select2-container:not(:last-child) .select2-selection {
+    border-top-right-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
 }
 
 /* ==========================================
@@ -1640,11 +1937,29 @@ body.sidebar-open .sidebar-backdrop {
 .fs-8 { font-size: 0.72rem !important; }
 
 /* Responsive Dimension Helpers */
-.w-60px { width: 60px !important; }
-.w-100px { width: 100px !important; }
-.w-150px { width: 150px !important; }
-.w-200px { width: 200px !important; }
-.w-300px { width: 300px !important; }
+.w-60px { width: 60px !important; min-width: 60px !important; }
+.w-100px { width: 100px !important; min-width: 100px !important; }
+.w-120px { width: 120px !important; min-width: 120px !important; }
+.w-150px { width: 150px !important; min-width: 150px !important; }
+.w-200px { width: 200px !important; min-width: 200px !important; }
+.w-300px { width: 300px !important; min-width: 300px !important; }
+
+/* Compact button size */
+.btn-xs {
+    padding: 0.15rem 0.45rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1.25 !important;
+    border-radius: 0.25rem !important;
+}
+
+/* 5-Column Grid utility for Reports Dashboard & large screens */
+@media (min-width: 1200px) {
+    .col-xl-2-4 {
+        flex: 0 0 auto !important;
+        width: 20% !important;
+        max-width: 20% !important;
+    }
+}
 
 .summary-calc-card,
 .summary-total-box {
@@ -1888,6 +2203,17 @@ body.sidebar-open .sidebar-backdrop {
 
 .submenu-item a:hover .submenu-dot {
     background-color: var(--primary);
+}
+
+.submenu-nested-list {
+    padding-left: 0.9rem;
+    border-left: 1px dashed var(--border);
+    margin-left: 0.65rem;
+}
+
+.submenu-item.submenu-group > a:not(.collapsed) .submenu-arrow {
+    transform: rotate(180deg);
+    color: var(--primary) !important;
 }
 
 /* Sidebar Status Widget */

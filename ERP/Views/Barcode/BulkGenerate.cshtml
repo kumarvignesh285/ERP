@@ -1,0 +1,221 @@
+@model BarcodeGenerateViewModel
+@{
+    ViewData["Title"] = "Bulk Barcode Generation";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="m-0 fw-bold text-primary"><i class="fa-solid fa-layer-group me-2"></i>Bulk Barcode Generation</h4>
+        <p class="text-muted small m-0 mt-1">Batch-assign unique internal Code 128 barcodes for selected products or categories</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="/Barcode/Labels" class="btn btn-outline-success btn-sm"><i class="fa-solid fa-print me-1"></i> Print Labels</a>
+        <a href="/Barcode/List" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-list me-1"></i> Barcode List</a>
+    </div>
+</div>
+
+@if (!Model.Settings.AutoGenerateBarcode)
+{
+    <div class="alert alert-warning rounded-3 small mb-3">
+        <i class="fa-solid fa-triangle-exclamation me-1"></i>
+        <strong>Automatic Barcode Generation</strong> is disabled in Company Settings. Enable it in <a href="/Barcode/Settings" class="fw-bold">Barcode Settings</a> to run bulk generation.
+    </div>
+}
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold">Filter by Category</label>
+                <select id="bulkCategoryFilter" class="form-select form-select-sm">
+                    <option value="">All Categories</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat.Id">@cat.CategoryName</option>
+                    }
+                </select>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="bulkOnlyMissing" checked />
+                    <label class="form-check-label small fw-semibold" for="bulkOnlyMissing">Only Products Without Barcodes</label>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="bulkMakePrimary" checked />
+                    <label class="form-check-label small fw-semibold" for="bulkMakePrimary">Set New Codes as Primary</label>
+                </div>
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="button" class="btn btn-primary btn-sm w-100" id="btnRunBulkGenerate">
+                    <i class="fa-solid fa-bolt me-1"></i> Generate Now
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-header bg-white py-2.5 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold small">Select Target Products</span>
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-xs btn-outline-secondary" id="btnSelectMissingRows">Select Missing Only</button>
+            <button type="button" class="btn btn-xs btn-outline-secondary" id="btnSelectAllBulk">Select All Visible</button>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive" style="max-height: 400px;">
+            <table class="table table-hover align-middle mb-0" id="bulkProductsTable">
+                <thead class="table-light sticky-top">
+                    <tr>
+                        <th style="width: 36px;"><input type="checkbox" class="form-check-input" id="chkAllBulk" /></th>
+                        <th>SKU</th>
+                        <th>Product Name</th>
+                        <th>Category</th>
+                        <th>Current Barcode</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Products)
+                    {
+                        var hasBarcode = !string.IsNullOrWhiteSpace(p.PrimaryBarcode);
+                        <tr data-category="@p.CategoryName" data-missing="@(!hasBarcode ? "true" : "false")">
+                            <td><input type="checkbox" class="form-check-input bulk-prod-chk" value="@p.ProductId" checked="@(!hasBarcode)" /></td>
+                            <td class="font-monospace">@p.ProductCode</td>
+                            <td class="fw-semibold">@p.ProductName</td>
+                            <td>@p.CategoryName</td>
+                            <td class="font-monospace">@(hasBarcode ? p.PrimaryBarcode : "-")</td>
+                            <td>
+                                @if (hasBarcode)
+                                {
+                                    <span class="badge bg-success-subtle text-success">Has @p.BarcodeCount barcode(s)</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning-subtle text-warning">Missing</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="bulkResultsCard" class="card border-0 shadow-sm rounded-4 d-none">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h6 class="fw-bold m-0"><i class="fa-solid fa-check-double text-success me-2"></i>Generation Results (<span id="bulkSummaryBadge"></span>)</h6>
+        <button type="button" class="btn btn-sm btn-success" id="btnPrintGeneratedBatch"><i class="fa-solid fa-print me-1"></i> Print Labels for Generated Items</button>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>SKU</th>
+                        <th>Product</th>
+                        <th>Barcode</th>
+                        <th>Type</th>
+                        <th>Status</th>
+                        <th>Note</th>
+                    </tr>
+                </thead>
+                <tbody id="bulkResultsBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    let lastGeneratedProductIds = [];
+
+    document.getElementById('chkAllBulk').addEventListener('change', function () {
+        document.querySelectorAll('#bulkProductsTable tbody tr:not(.d-none) .bulk-prod-chk')
+            .forEach(c => c.checked = this.checked);
+    });
+
+    document.getElementById('btnSelectMissingRows').addEventListener('click', function () {
+        document.querySelectorAll('#bulkProductsTable tbody tr').forEach(tr => {
+            const chk = tr.querySelector('.bulk-prod-chk');
+            if (chk) chk.checked = tr.dataset.missing === 'true';
+        });
+    });
+
+    document.getElementById('btnSelectAllBulk').addEventListener('click', function () {
+        document.querySelectorAll('#bulkProductsTable tbody tr:not(.d-none) .bulk-prod-chk')
+            .forEach(c => c.checked = true);
+    });
+
+    document.getElementById('bulkCategoryFilter').addEventListener('change', function () {
+        const selectedText = this.value ? this.options[this.selectedIndex].text : '';
+        document.querySelectorAll('#bulkProductsTable tbody tr').forEach(tr => {
+            const show = !selectedText || tr.dataset.category === selectedText;
+            tr.classList.toggle('d-none', !show);
+        });
+    });
+
+    document.getElementById('btnRunBulkGenerate').addEventListener('click', async function () {
+        const productIds = Array.from(document.querySelectorAll('.bulk-prod-chk:checked')).map(c => Number(c.value));
+        const categoryIdVal = document.getElementById('bulkCategoryFilter').value;
+        const onlyMissing = document.getElementById('bulkOnlyMissing').checked;
+        const makePrimary = document.getElementById('bulkMakePrimary').checked;
+
+        if (productIds.length === 0 && !categoryIdVal) {
+            ErpBarcode.notify('Select at least one product or choose a category.', 'warning');
+            return;
+        }
+
+        this.disabled = true;
+        const res = await ErpBarcode.apiFetch('/api/product-barcodes/bulk-generate', {
+            method: 'POST',
+            body: {
+                productIds: productIds,
+                categoryId: categoryIdVal ? Number(categoryIdVal) : null,
+                onlyProductsWithoutBarcode: onlyMissing,
+                enableBarcodeOnProducts: true,
+                makePrimary: makePrimary
+            }
+        });
+        this.disabled = false;
+
+        if (!res.ok) {
+            ErpBarcode.notify(res.message, 'error');
+            return;
+        }
+
+        ErpBarcode.notify(res.message, 'success');
+        const result = res.data;
+        lastGeneratedProductIds = (result.items || [])
+            .filter(i => i.status === 'Generated')
+            .map(i => i.productId);
+
+        document.getElementById('bulkSummaryBadge').textContent = `${result.generatedCount} generated, ${result.skippedCount} skipped`;
+        const tbody = document.getElementById('bulkResultsBody');
+        tbody.innerHTML = (result.items || []).map(item => `
+            <tr>
+                <td class="font-monospace">${ErpBarcode.escapeHtml(item.productCode)}</td>
+                <td>${ErpBarcode.escapeHtml(item.productName)}</td>
+                <td class="font-monospace fw-bold">${ErpBarcode.escapeHtml(item.barcodeValue || '-')}</td>
+                <td>${ErpBarcode.escapeHtml(item.barcodeType)}</td>
+                <td><span class="badge ${item.status === 'Generated' ? 'bg-success' : (item.status === 'Skipped' ? 'bg-secondary' : 'bg-danger')}">${ErpBarcode.escapeHtml(item.status)}</span></td>
+                <td class="small text-muted">${ErpBarcode.escapeHtml(item.note)}</td>
+            </tr>
+        `).join('');
+        document.getElementById('bulkResultsCard').classList.remove('d-none');
+    });
+
+    document.getElementById('btnPrintGeneratedBatch').addEventListener('click', function () {
+        if (lastGeneratedProductIds.length === 0) {
+            ErpBarcode.notify('No newly generated items to print.', 'warning');
+            return;
+        }
+        window.open(`/Barcode/Labels?productIds=${encodeURIComponent(lastGeneratedProductIds.join(','))}`, '_blank');
+    });
+});
+</script>
+}

@@ -1,0 +1,125 @@
+@model BarcodeProductSettingsModel
+@{
+    ViewData["Title"] = "Barcode Lookup";
+    var warehouses = ViewBag.Warehouses as List<ERP.Models.Warehouse> ?? new List<ERP.Models.Warehouse>();
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h4 class="m-0 fw-bold text-primary"><i class="fa-solid fa-magnifying-glass me-2"></i>Live Barcode Lookup &amp; Price Checker</h4>
+        <p class="text-muted small m-0 mt-1">Scan using a USB/Bluetooth scanner, mobile camera, or type manually to verify live pricing, tax, and warehouse stock</p>
+    </div>
+    <a href="/Barcode/Dashboard" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-gauge me-1"></i> Dashboard</a>
+</div>
+
+<div class="card border-0 shadow-sm rounded-4 mb-4">
+    <div class="card-body p-4">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-7">
+                <label class="form-label fw-semibold small text-muted mb-1">Scanner / Manual Input (Press <kbd>Enter</kbd> or <kbd>F2</kbd> to focus)</label>
+                <div class="input-group input-group-lg">
+                    <span class="input-group-text bg-primary text-white"><i class="fa-solid fa-barcode"></i></span>
+                    <input type="text" id="lookupScannerInput" class="form-control font-monospace fw-bold" placeholder="Scan or enter barcode number..." autocomplete="off" autofocus />
+                    <button type="button" class="btn btn-primary" id="btnRunLookup"><i class="fa-solid fa-search me-1"></i> Lookup</button>
+                    @if (Model.EnableCameraScanning)
+                    {
+                        <button type="button" class="btn btn-outline-dark" id="btnCameraLookup" title="Scan using Camera"><i class="fa-solid fa-camera"></i></button>
+                    }
+                </div>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label fw-semibold small text-muted mb-1">Check Stock at Warehouse (Optional)</label>
+                <select id="lookupWarehouseId" class="form-select form-select-lg">
+                    <option value="">All Warehouses (Total Stock)</option>
+                    @foreach (var w in warehouses)
+                    {
+                        <option value="@w.Id">@w.WarehouseName (@w.WarehouseCode)</option>
+                    }
+                </select>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="lookupResultContainer" class="d-none"></div>
+
+@section Scripts {
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const resultEl = document.getElementById('lookupResultContainer');
+
+    async function performLookup(code) {
+        const warehouseId = document.getElementById('lookupWarehouseId').value || null;
+        const res = await ErpBarcode.lookupBarcode(code, warehouseId);
+        const d = res.data || {};
+        resultEl.classList.remove('d-none');
+
+        if (!res.ok || !d.found) {
+            ErpBarcode.playBeep(false);
+            resultEl.innerHTML = `
+                <div class="alert alert-danger border-0 shadow-sm rounded-4 p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <h5 class="fw-bold mb-1"><i class="fa-solid fa-circle-xmark me-2"></i>${ErpBarcode.escapeHtml(d.status || 'Not Found')}</h5>
+                        <p class="mb-0">${ErpBarcode.escapeHtml(d.message || res.message)}</p>
+                    </div>
+                    ${d.allowUnknownBarcodeRegistration ? `<a href="/Barcode/List" class="btn btn-outline-danger fw-semibold"><i class="fa-solid fa-plus me-1"></i> Assign Barcode in List</a>` : ''}
+                </div>`;
+            return;
+        }
+
+        ErpBarcode.playBeep(true);
+        const whStockHtml = (d.warehouseStock !== null && d.warehouseStock !== undefined)
+            ? `<div class="col-sm-3"><div class="p-3 bg-light rounded-3"><small class="text-muted d-block">Selected Warehouse Stock</small><strong class="fs-5 text-info">${Number(d.warehouseStock).toFixed(2)} ${ErpBarcode.escapeHtml(d.unitSymbol)}</strong></div></div>`
+            : '';
+
+        resultEl.innerHTML = `
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                        <div>
+                            <span class="badge bg-success mb-2"><i class="fa-solid fa-check me-1"></i>Verified Active Product</span>
+                            <h3 class="fw-bold text-dark mb-1">${ErpBarcode.escapeHtml(d.productName)}</h3>
+                            <p class="text-muted mb-0">
+                                SKU: <strong class="font-monospace text-dark">${ErpBarcode.escapeHtml(d.productCode)}</strong> &bull;
+                                Category: <strong>${ErpBarcode.escapeHtml(d.categoryName)}</strong> &bull;
+                                Brand: <strong>${ErpBarcode.escapeHtml(d.brandName)}</strong> &bull;
+                                HSN: <strong class="font-monospace">${ErpBarcode.escapeHtml(d.hsnCode || '-')}</strong>
+                            </p>
+                        </div>
+                        <div class="text-center border rounded-3 p-3 bg-white">
+                            <div>${d.barcodeSvg || ''}</div>
+                            <div class="mt-2 d-flex gap-2 justify-content-center">
+                                <span class="badge bg-light text-dark border">${ErpBarcode.escapeHtml(d.barcodeType)}</span>
+                                ${d.barcodeId ? `<a href="/Barcode/PrintLabels?barcodeIds=${d.barcodeId}&qty=1" target="_blank" class="btn btn-xs btn-dark"><i class="fa-solid fa-print me-1"></i> Print</a>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-sm-3"><div class="p-3 bg-light rounded-3"><small class="text-muted d-block">Selling Price</small><strong class="fs-4 text-primary">${Number(d.salesPrice || 0).toFixed(2)}</strong> <small class="text-muted">/ ${ErpBarcode.escapeHtml(d.unitSymbol)}</small></div></div>
+                        <div class="col-sm-3"><div class="p-3 bg-light rounded-3"><small class="text-muted d-block">MRP / Purchase</small><strong class="fs-5 text-dark">${Number(d.mrp || 0).toFixed(2)}</strong> <small class="text-muted">/ ${Number(d.purchasePrice || 0).toFixed(2)}</small></div></div>
+                        <div class="col-sm-3"><div class="p-3 bg-light rounded-3"><small class="text-muted d-block">GST / Tax Rate</small><strong class="fs-5 text-dark">${Number(d.gstPercentage || 0).toFixed(2)}%</strong> ${d.taxName ? `<small class="text-muted">(${ErpBarcode.escapeHtml(d.taxName)})</small>` : ''}</div></div>
+                        <div class="col-sm-3"><div class="p-3 bg-light rounded-3"><small class="text-muted d-block">Total Available Stock</small><strong class="fs-4 ${Number(d.currentStock) <= 0 ? 'text-danger' : 'text-success'}">${Number(d.currentStock || 0).toFixed(2)} ${ErpBarcode.escapeHtml(d.unitSymbol)}</strong></div></div>
+                        ${whStockHtml}
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    ErpBarcode.attachHardwareScanner({
+        input: '#lookupScannerInput',
+        button: '#btnRunLookup',
+        onScan: performLookup
+    });
+
+    const camBtn = document.getElementById('btnCameraLookup');
+    if (camBtn) {
+        camBtn.addEventListener('click', function () {
+            ErpBarcode.openCameraModal({
+                continuous: false,
+                onScan: performLookup
+            });
+        });
+    }
+});
+</script>
+}

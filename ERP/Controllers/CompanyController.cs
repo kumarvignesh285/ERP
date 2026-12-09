@@ -331,8 +331,6 @@ public class CompanyController : Controller
                         TempData["Error"] = pwdError;
                         return RedirectToAction(nameof(Index));
                     }
-
-                    adminUser.ClearTextPassword = model.AdminNewPassword;
                 }
 
                 await _userManager.UpdateAsync(adminUser);

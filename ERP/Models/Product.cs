@@ -23,12 +23,16 @@ public class Product : BaseEntity, ICompanyOwned
     public string? HSNCode { get; set; }
     [MaxLength(50)]
     public string? Barcode { get; set; }
+    public bool IsBarcodeEnabled { get; set; } = true;
     [MaxLength(200)]
     public string? QRCode { get; set; }
+    public ICollection<ProductBarcode> Barcodes { get; set; } = new List<ProductBarcode>();
     public decimal PurchasePrice { get; set; }
     public decimal SalesPrice { get; set; }
     public decimal MRP { get; set; }
     public decimal Discount { get; set; }
+    public int? TaxId { get; set; }
+    public Tax? Tax { get; set; }
     public decimal GSTPercentage { get; set; }
     public decimal OpeningStock { get; set; }
     public decimal CurrentStock { get; set; }

@@ -428,17 +428,19 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script>
         $(document).ready(function() {
-            if ($('.datatable').length) {
-                $('.datatable').DataTable({
-                    responsive: true,
-                    pageLength: 25,
-                    order: [],
-                    language: {
-                        search: "_INPUT_",
-                        searchPlaceholder: "Search records..."
-                    }
-                });
-            }
+            $('.datatable').each(function() {
+                if (!$.fn.DataTable.isDataTable(this)) {
+                    $(this).DataTable({
+                        responsive: true,
+                        pageLength: 25,
+                        order: [],
+                        language: {
+                            search: "_INPUT_",
+                            searchPlaceholder: "Search records..."
+                        }
+                    });
+                }
+            });
 
             // BI Chart Rendering
             const ctx = document.getElementById('biChart');

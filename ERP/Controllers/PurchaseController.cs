@@ -28,6 +28,9 @@ public class PurchaseController : Controller
         {
             Items = items,
             Suppliers = await _masterService.GetSuppliersAsync(),
+            Orders = await _purchaseService.GetPurchaseOrdersAsync(),
+            GRNs = await _purchaseService.GetGRNsAsync(),
+            Invoices = await _purchaseService.GetInvoicesAsync(),
             ProductLookups = products.Select(p => new ProductLookupViewModel
             {
                 Id = p.Id,
@@ -85,17 +88,60 @@ public class PurchaseController : Controller
         return Json(success ? ApiResponse.Ok(msg) : ApiResponse.Fail(msg));
     }
 
+    private static readonly HashSet<string> AllowedDocumentExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".jpg", ".jpeg", ".png", ".doc", ".docx", ".xls", ".xlsx"
+    };
+    private static readonly HashSet<string> AllowedDocumentMimeTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "application/pdf",
+        "image/jpeg",
+        "image/pjpeg",
+        "image/png",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/octet-stream"
+    };
+    private const long MaxDocumentSize = 10 * 1024 * 1024; // 10 MB limit
+
     [HttpPost("UploadDocument")]
     public async Task<IActionResult> UploadDocument(IFormFile file)
     {
         if (file == null || file.Length == 0)
-            return Json(ApiResponse.Fail("File not selected"));
+            return Json(ApiResponse.Fail("File not selected."));
+
+        if (file.Length > MaxDocumentSize)
+            return Json(ApiResponse.Fail("File size exceeds the maximum permitted limit of 10 MB."));
+
+        var rawExt = Path.GetExtension(file.FileName);
+        if (string.IsNullOrWhiteSpace(rawExt) || !AllowedDocumentExtensions.Contains(rawExt))
+            return Json(ApiResponse.Fail("Invalid file type. Only PDF, Office documents, and image files (.jpg, .jpeg, .png, .pdf, .doc, .docx, .xls, .xlsx) are permitted."));
+
+        if (!string.IsNullOrWhiteSpace(file.ContentType) && !AllowedDocumentMimeTypes.Contains(file.ContentType))
+            return Json(ApiResponse.Fail("Invalid document MIME content type."));
 
         try
         {
+            using (var stream = file.OpenReadStream())
+            {
+                var header = new byte[4];
+                var bytesRead = stream.Read(header, 0, 4);
+                if (bytesRead >= 2)
+                {
+                    // Block dangerous executable binaries (MZ for PE/Windows binaries, ELF for Unix binaries)
+                    if (header[0] == 0x4D && header[1] == 0x5A)
+                        return Json(ApiResponse.Fail("Executable files are strictly forbidden."));
+                    if (bytesRead >= 4 && header[0] == 0x7F && header[1] == 0x45 && header[2] == 0x4C && header[3] == 0x46)
+                        return Json(ApiResponse.Fail("Executable files are strictly forbidden."));
+                }
+            }
+
             var uploadsFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads", "documents", "PurchaseOrders");
             if (!Directory.Exists(uploadsFolder)) Directory.CreateDirectory(uploadsFolder);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + file.FileName;
+            var safeExt = rawExt.ToLowerInvariant();
+            var uniqueFileName = Guid.NewGuid().ToString("N") + safeExt;
             var filePath = Path.Combine(uploadsFolder, uniqueFileName);
             using (var fileStream = new FileStream(filePath, FileMode.Create))
             {
@@ -109,54 +155,41 @@ public class PurchaseController : Controller
         }
     }
 
+    [HttpPost("ConvertOrderToGRN")]
+    public async Task<IActionResult> ConvertOrderToGRN(int id)
+    {
+        try
+        {
+            var grn = await _purchaseService.ConvertOrderToGRNAsync(id);
+            return Json(ApiResponse.Ok($"Purchase Order converted to Goods Receipt Note '{grn.GRNNumber}' successfully.", grn));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail(ex.Message));
+        }
+    }
+
     [HttpPost("ConvertOrderToInvoice")]
     public async Task<IActionResult> ConvertOrderToInvoice(int id)
     {
         try
         {
-            var order = await _purchaseService.GetPurchaseOrderByIdAsync(id);
-            if (order == null || !order.IsActive)
-            {
-                return Json(ApiResponse.Fail("Purchase order not found."));
-            }
+            var invoice = await _purchaseService.ConvertOrderToInvoiceAsync(id);
+            return Json(ApiResponse.Ok($"Purchase Order converted to Purchase Invoice '{invoice.InvoiceNumber}' successfully.", invoice));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail(ex.Message));
+        }
+    }
 
-            var invoice = new PurchaseInvoice
-            {
-                InvoiceNumber = await _masterService.ReserveNextBillNumberAsync("purchase"),
-                InvoiceDate = DateTime.Today,
-                SupplierId = order.SupplierId,
-                PurchaseOrderId = order.Id,
-                ReferenceNumber = order.OrderNumber,
-                Status = "Issued",
-                Notes = order.Notes,
-                SubTotal = order.SubTotal,
-                TaxAmount = order.TaxAmount,
-                DiscountAmount = order.DiscountAmount,
-                GrandTotal = order.GrandTotal,
-                BalanceAmount = order.GrandTotal
-            };
-
-            foreach (var item in order.Items)
-            {
-                invoice.Items.Add(new PurchaseInvoiceItem
-                {
-                    ProductId = item.ProductId,
-                    ProductName = item.ProductName,
-                    UnitName = item.UnitName,
-                    Quantity = item.Quantity,
-                    Rate = item.Rate,
-                    Discount = item.Discount,
-                    TaxPercentage = item.TaxPercentage,
-                    TaxAmount = item.TaxAmount,
-                    Amount = item.Amount == 0 ? item.Quantity * item.Rate + item.TaxAmount : item.Amount,
-                    SortOrder = item.SortOrder
-                });
-            }
-
-            await _purchaseService.SaveInvoiceAsync(invoice);
-            await _purchaseService.UpdatePurchaseOrderStatusAsync(order.Id, "Completed");
-
-            return Json(ApiResponse.Ok($"Purchase order converted to invoice {invoice.InvoiceNumber}.", invoice));
+    [HttpPost("ConvertGRNToInvoice")]
+    public async Task<IActionResult> ConvertGRNToInvoice(int id)
+    {
+        try
+        {
+            var invoice = await _purchaseService.ConvertGRNToInvoiceAsync(id);
+            return Json(ApiResponse.Ok($"Goods Receipt Note converted to Purchase Invoice '{invoice.InvoiceNumber}' successfully.", invoice));
         }
         catch (Exception ex)
         {
@@ -317,6 +350,41 @@ public class PurchaseController : Controller
         var item = await _purchaseService.GetReturnByIdAsync(id);
         if (item == null) return NotFound(ApiResponse.Fail("Purchase Return not found."));
         return Json(item);
+    }
+
+    [HttpGet("GetInvoicesBySupplier/{supplierId}")]
+    public async Task<IActionResult> GetInvoicesBySupplier(int supplierId)
+    {
+        var list = await _purchaseService.GetInvoicesBySupplierIdAsync(supplierId);
+        return Json(list.Select(i => new { id = i.Id, invoiceNumber = i.InvoiceNumber, invoiceDate = i.InvoiceDate.ToString("dd-MM-yyyy"), grandTotal = i.GrandTotal, balanceAmount = i.BalanceAmount }));
+    }
+
+    [HttpGet("GetOrdersBySupplier/{supplierId}")]
+    public async Task<IActionResult> GetOrdersBySupplier(int supplierId)
+    {
+        var list = await _purchaseService.GetOrdersBySupplierIdAsync(supplierId);
+        return Json(list.Select(o => new { id = o.Id, orderNumber = o.OrderNumber, orderDate = o.OrderDate.ToString("dd-MM-yyyy"), grandTotal = o.GrandTotal, status = o.Status }));
+    }
+
+    [HttpGet("GetGRNsBySupplier/{supplierId}")]
+    public async Task<IActionResult> GetGRNsBySupplier(int supplierId)
+    {
+        var list = await _purchaseService.GetGRNsBySupplierIdAsync(supplierId);
+        return Json(list.Select(g => new { id = g.Id, grnNumber = g.GRNNumber, grnDate = g.GRNDate.ToString("dd-MM-yyyy"), grandTotal = g.GrandTotal, status = g.Status }));
+    }
+
+    [HttpGet("GetOrderPendingItemsForReceipt/{orderId}")]
+    public async Task<IActionResult> GetOrderPendingItemsForReceipt(int orderId)
+    {
+        var list = await _purchaseService.GetOrderPendingItemsForReceiptAsync(orderId);
+        return Json(list);
+    }
+
+    [HttpGet("GetInvoiceItemsForReturn/{invoiceId}")]
+    public async Task<IActionResult> GetInvoiceItemsForReturn(int invoiceId)
+    {
+        var list = await _purchaseService.GetReturnableInvoiceItemsAsync(invoiceId);
+        return Json(list);
     }
 
     [HttpPost("ProcessUploadedProducts")]

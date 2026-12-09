@@ -1,6 +1,8 @@
 @model InventoryPageViewModel<StockAdjustment>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
 @{
     ViewData["Title"] = "Stock Adjustment";
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
 }
 
 @Html.AntiForgeryToken()
@@ -107,6 +109,31 @@
 
                 <hr class="my-4" />
 
+                @if (barcodeSettings.EnableBarcodeModule)
+                {
+                    <div class="card border border-info-subtle bg-info-subtle bg-opacity-10 rounded-3 mb-3">
+                        <div class="card-body py-2 px-3">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-7 col-lg-6">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-dark text-white"><i class="fa-solid fa-barcode me-1"></i> Scan Adjustment Item</span>
+                                        <input type="text" id="adjBarcodeInput" class="form-control font-monospace fw-bold"
+                                               placeholder="Scan item barcode to add or adjust qty (F2)..." autocomplete="off" />
+                                        <button type="button" class="btn btn-primary" id="btnAdjScanAdd"><i class="fa-solid fa-plus me-1"></i> Add</button>
+                                        @if (barcodeSettings.EnableCameraScanning)
+                                        {
+                                            <button type="button" class="btn btn-outline-dark" id="btnAdjCameraScan" title="Camera Scan"><i class="fa-solid fa-camera"></i></button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-5 col-lg-6 text-md-end">
+                                    <span id="adjScanFeedback" class="small text-muted fw-semibold">Scan items to adjust via Inventory Adjustment workflow</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
+
                 <div class="d-flex justify-content-between align-items-center mb-3">
                     <h5 class="m-0 fw-bold text-dark"><i class="fa-solid fa-boxes-stacked me-2 text-primary"></i> Adjustment Line Items</h5>
                     <button type="button" class="btn btn-add-line-item shadow-xs" onclick="addRow()"><i class="fa-solid fa-plus"></i> Add Line Item</button>
@@ -167,10 +194,11 @@
             $('#listView').hide();
             $('#formView').show();
             $('#adjustmentForm')[0].reset();
-            $('#AdjustmentNumber').val("ADJ-" + Date.now().toString().slice(-6));
+            $('#AdjustmentNumber').val(window.generateDocumentNumber("ADJ"));
             $('#itemsTable tbody').empty();
             $('#WarehouseId').val('').trigger('change');
             addRow();
+            setTimeout(function () { $('#adjBarcodeInput').focus(); }, 120);
         }
 
         function hideForm() {
@@ -258,6 +286,21 @@
                 $row.find('.rate-input').val(product.purchasePrice);
             }
         }
+
+        $(function () {
+            if (window.ErpBarcode && document.getElementById('adjBarcodeInput')) {
+                ErpBarcode.attachVoucherScanner({
+                    mode: 'purchase',
+                    input: '#adjBarcodeInput',
+                    button: '#btnAdjScanAdd',
+                    cameraButton: '#btnAdjCameraScan',
+                    feedback: '#adjScanFeedback',
+                    allowUnknownRegistration: false,
+                    getProductsList: function () { return productsList; },
+                    addRowFn: addRow
+                });
+            }
+        });
 
         function saveAdjustment() {
             var items = [];

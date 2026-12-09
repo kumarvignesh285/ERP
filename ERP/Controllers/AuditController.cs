@@ -9,7 +9,7 @@ using ERP.ViewModels;
 
 namespace ERP.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Super Admin, Admin, CompanyAdmin, Company Admin")]
 [Route("Audit")]
 public class AuditController : Controller
 {

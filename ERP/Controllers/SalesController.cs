@@ -14,11 +14,19 @@ public class SalesController : Controller
 {
     private readonly ISalesService _salesService;
     private readonly IMasterService _masterService;
+    private readonly ISettingsService? _settingsService;
+    private readonly ICompanyContext? _companyContext;
 
-    public SalesController(ISalesService salesService, IMasterService masterService)
+    public SalesController(
+        ISalesService salesService,
+        IMasterService masterService,
+        ISettingsService? settingsService = null,
+        ICompanyContext? companyContext = null)
     {
         _salesService = salesService;
         _masterService = masterService;
+        _settingsService = settingsService;
+        _companyContext = companyContext;
     }
 
     private async Task<SalesPageViewModel<TItem>> BuildPageModel<TItem>(List<TItem> items)
@@ -28,6 +36,10 @@ public class SalesController : Controller
         {
             Items = items,
             Customers = await _masterService.GetCustomersAsync(),
+            Quotations = await _salesService.GetQuotationsAsync(),
+            Orders = await _salesService.GetSalesOrdersAsync(),
+            Challans = await _salesService.GetDeliveryChallansAsync(),
+            Invoices = await _salesService.GetInvoicesAsync(),
             ProductLookups = products.Select(p => new ProductLookupViewModel
             {
                 Id = p.Id,
@@ -40,7 +52,8 @@ public class SalesController : Controller
                 CategoryId = p.CategoryId
             }).ToList(),
             Warehouses = await _masterService.GetWarehousesAsync(),
-            Categories = await _masterService.GetCategoriesAsync()
+            Categories = await _masterService.GetCategoriesAsync(),
+            Salespersons = await _masterService.GetEmployeesAsync()
         };
     }
 
@@ -119,54 +132,41 @@ public class SalesController : Controller
         return Json(success ? ApiResponse.Ok(msg) : ApiResponse.Fail(msg));
     }
 
+    [HttpPost("ConvertQuotationToOrder")]
+    public async Task<IActionResult> ConvertQuotationToOrder(int id)
+    {
+        try
+        {
+            var order = await _salesService.ConvertQuotationToOrderAsync(id);
+            return Json(ApiResponse.Ok($"Quotation converted to Sales Order '{order.OrderNumber}' successfully.", order));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail(ex.Message));
+        }
+    }
+
+    [HttpPost("ConvertOrderToChallan")]
+    public async Task<IActionResult> ConvertOrderToChallan(int id)
+    {
+        try
+        {
+            var challan = await _salesService.ConvertOrderToChallanAsync(id);
+            return Json(ApiResponse.Ok($"Sales Order converted to Delivery Challan '{challan.ChallanNumber}' successfully.", challan));
+        }
+        catch (Exception ex)
+        {
+            return Json(ApiResponse.Fail(ex.Message));
+        }
+    }
+
     [HttpPost("ConvertOrderToInvoice")]
     public async Task<IActionResult> ConvertOrderToInvoice(int id)
     {
         try
         {
-            var order = await _salesService.GetSalesOrderByIdAsync(id);
-            if (order == null || !order.IsActive)
-            {
-                return Json(ApiResponse.Fail("Sales order not found."));
-            }
-
-            var invoice = new SalesInvoice
-            {
-                InvoiceNumber = await _masterService.ReserveNextBillNumberAsync("sales"),
-                InvoiceDate = DateTime.Today,
-                CustomerId = order.CustomerId,
-                SalesOrderId = order.Id,
-                ReferenceNumber = order.OrderNumber,
-                Status = "Issued",
-                Notes = order.Notes,
-                SubTotal = order.SubTotal,
-                TaxAmount = order.TaxAmount,
-                DiscountAmount = order.DiscountAmount,
-                GrandTotal = order.GrandTotal,
-                BalanceAmount = order.GrandTotal
-            };
-
-            foreach (var item in order.Items)
-            {
-                invoice.Items.Add(new SalesInvoiceItem
-                {
-                    ProductId = item.ProductId,
-                    ProductName = item.ProductName,
-                    UnitName = item.UnitName,
-                    Quantity = item.Quantity,
-                    Rate = item.Rate,
-                    Discount = item.Discount,
-                    TaxPercentage = item.TaxPercentage,
-                    TaxAmount = item.TaxAmount,
-                    Amount = item.Amount == 0 ? item.Quantity * item.Rate + item.TaxAmount : item.Amount,
-                    SortOrder = item.SortOrder
-                });
-            }
-
-            await _salesService.SaveInvoiceAsync(invoice);
-            await _salesService.UpdateSalesOrderStatusAsync(order.Id, "Completed");
-
-            return Json(ApiResponse.Ok($"Sales order converted to invoice {invoice.InvoiceNumber}.", invoice));
+            var invoice = await _salesService.ConvertOrderToInvoiceAsync(id);
+            return Json(ApiResponse.Ok($"Sales Order converted to Sales Invoice '{invoice.InvoiceNumber}' successfully.", invoice));
         }
         catch (Exception ex)
         {
@@ -267,6 +267,28 @@ public class SalesController : Controller
     [HttpPost("DeleteInvoice")]
     public async Task<IActionResult> DeleteInvoice(int id)
     {
+        if (_settingsService != null)
+        {
+            var companyId = _companyContext?.CurrentCompanyId ?? (await _masterService.GetCompanyAsync())?.Id ?? 0;
+            if (companyId > 0)
+            {
+                var delPerm = await _settingsService.GetSettingValueAsync("InvoiceDeletionPermission", companyId, null, "Only Super Admin");
+                if (string.Equals(delPerm, "Not Allowed", StringComparison.OrdinalIgnoreCase))
+                {
+                    return Json(ApiResponse.Fail("Deleting invoices is strictly disabled by Security & Approval Master Settings."));
+                }
+                if (string.Equals(delPerm, "Only Super Admin", StringComparison.OrdinalIgnoreCase) && !User.IsInRole("Super Admin"))
+                {
+                    return Json(ApiResponse.Fail("Access Denied: Only Super Admin is permitted to delete Sales Invoices (Security & Approval Settings)."));
+                }
+                if (string.Equals(delPerm, "Admin and Manager", StringComparison.OrdinalIgnoreCase) &&
+                    !(User.IsInRole("Super Admin") || User.IsInRole("Company Admin") || User.IsInRole("CompanyAdmin") || User.IsInRole("Admin") || User.IsInRole("Manager")))
+                {
+                    return Json(ApiResponse.Fail("Access Denied: Only Admin or Manager can delete Sales Invoices (Security & Approval Settings)."));
+                }
+            }
+        }
+
         var (success, msg) = await _salesService.DeleteInvoiceAsync(id);
         return Json(success ? ApiResponse.Ok(msg) : ApiResponse.Fail(msg));
     }
@@ -335,5 +357,54 @@ public class SalesController : Controller
     {
         var (success, msg) = await _salesService.DeleteReturnAsync(id);
         return Json(success ? ApiResponse.Ok(msg) : ApiResponse.Fail(msg));
+    }
+
+    [HttpGet("GetInvoicesByCustomer/{customerId}")]
+    public async Task<IActionResult> GetInvoicesByCustomer(int customerId)
+    {
+        var list = await _salesService.GetInvoicesByCustomerIdAsync(customerId);
+        return Json(list.Select(i => new { id = i.Id, invoiceNumber = i.InvoiceNumber, invoiceDate = i.InvoiceDate.ToString("dd-MM-yyyy"), grandTotal = i.GrandTotal, balanceAmount = i.BalanceAmount }));
+    }
+
+    [HttpGet("GetQuotationsByCustomer/{customerId}")]
+    public async Task<IActionResult> GetQuotationsByCustomer(int customerId)
+    {
+        var list = await _salesService.GetQuotationsByCustomerIdAsync(customerId);
+        return Json(list.Select(q => new { id = q.Id, quotationNumber = q.QuotationNumber, quotationDate = q.QuotationDate.ToString("dd-MM-yyyy"), grandTotal = q.GrandTotal, status = q.Status }));
+    }
+
+    [HttpGet("GetOrdersByCustomer/{customerId}")]
+    public async Task<IActionResult> GetOrdersByCustomer(int customerId)
+    {
+        var list = await _salesService.GetOrdersByCustomerIdAsync(customerId);
+        return Json(list.Select(o => new { id = o.Id, orderNumber = o.OrderNumber, orderDate = o.OrderDate.ToString("dd-MM-yyyy"), grandTotal = o.GrandTotal, status = o.Status }));
+    }
+
+    [HttpGet("GetChallansByCustomer/{customerId}")]
+    public async Task<IActionResult> GetChallansByCustomer(int customerId)
+    {
+        var list = await _salesService.GetChallansByCustomerIdAsync(customerId);
+        return Json(list.Select(c => new { id = c.Id, challanNumber = c.ChallanNumber, challanDate = c.ChallanDate.ToString("dd-MM-yyyy"), grandTotal = c.GrandTotal, status = c.Status }));
+    }
+
+    [HttpGet("GetOrderPendingItemsForDelivery/{orderId}")]
+    public async Task<IActionResult> GetOrderPendingItemsForDelivery(int orderId)
+    {
+        var list = await _salesService.GetOrderPendingItemsForDeliveryAsync(orderId);
+        return Json(list);
+    }
+
+    [HttpGet("GetOrderItemsForInvoicing/{orderId}")]
+    public async Task<IActionResult> GetOrderItemsForInvoicing(int orderId)
+    {
+        var list = await _salesService.GetOrderItemsForInvoicingAsync(orderId);
+        return Json(list);
+    }
+
+    [HttpGet("GetInvoiceItemsForReturn/{invoiceId}")]
+    public async Task<IActionResult> GetInvoiceItemsForReturn(int invoiceId)
+    {
+        var list = await _salesService.GetReturnableInvoiceItemsAsync(invoiceId);
+        return Json(list);
     }
 }

@@ -1,3 +1,58 @@
+// Global Currency Parser & Formatter Helpers
+window.parseCurrency = function (val) {
+    if (val === null || val === undefined) return 0;
+    if (typeof val === 'number') return isNaN(val) ? 0 : val;
+    var cleaned = val.toString().replace(/[^0-9.-]+/g, '');
+    var parsed = parseFloat(cleaned);
+    return isNaN(parsed) ? 0 : parsed;
+};
+
+window.formatCurrency = function (val) {
+    var num = parseFloat(val) || 0;
+    return '₹' + num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+// Collision-Resistant ERP Document Number Generator (Format: PREFIX-YYMMDD-RANDOM)
+window.generateDocumentNumber = function (prefix) {
+    var now = new Date();
+    var ymd = now.getFullYear().toString().slice(-2) +
+              String(now.getMonth() + 1).padStart(2, '0') +
+              String(now.getDate()).padStart(2, '0');
+    var rnd = Math.floor(1000 + Math.random() * 9000);
+    return (prefix || 'DOC') + '-' + ymd + '-' + rnd;
+};
+
+// Global Antiforgery Header setup for all jQuery AJAX calls
+(function () {
+    function getVerificationToken() {
+        return $('input[name="__RequestVerificationToken"]').first().val() || '';
+    }
+
+    $.ajaxSetup({
+        beforeSend: function (xhr, settings) {
+            if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !this.crossDomain) {
+                var token = getVerificationToken();
+                if (token) {
+                    xhr.setRequestHeader('RequestVerificationToken', token);
+                }
+            }
+        }
+    });
+
+    $(document).ajaxSend(function (event, xhr, settings) {
+        if (!/^(GET|HEAD|OPTIONS|TRACE)$/i.test(settings.type) && !settings.crossDomain) {
+            var token = getVerificationToken();
+            if (token) {
+                xhr.setRequestHeader('RequestVerificationToken', token);
+            }
+        }
+    });
+
+    if (window.$.fn && window.$.fn.dataTable) {
+        window.$.fn.dataTable.ext.errMode = 'console';
+    }
+})();
+
 $(function () {
     const body = $('body');
     const html = $('html');
@@ -298,7 +353,9 @@ $(function () {
                     
                     // Visual pulse feedback on the existing merged row
                     duplicateRow.addClass('table-warning row-merged-pulse');
-                    existingQtyInput.focus().select();
+                    if (!window.__erpBarcodeScanningActive) {
+                        existingQtyInput.focus().select();
+                    }
                     setTimeout(function() {
                         duplicateRow.removeClass('table-warning row-merged-pulse');
                     }, 1500);
@@ -328,12 +385,15 @@ $(function () {
             }
             
             // Auto-focus quantity on valid selection for fast typing
-            setTimeout(function() {
-                var qtyInput = tr.find('.qty-input');
-                if (qtyInput.length && !qtyInput.is(':focus')) {
-                    qtyInput.focus().select();
-                }
-            }, 60);
+            if (!window.__erpBarcodeScanningActive) {
+                setTimeout(function() {
+                    if (window.__erpBarcodeScanningActive) return;
+                    var qtyInput = tr.find('.qty-input');
+                    if (qtyInput.length && !qtyInput.is(':focus')) {
+                        qtyInput.focus().select();
+                    }
+                }, 60);
+            }
 
             var selectedText = select.find('option:selected').text();
             var parts = selectedText.split('|');
@@ -557,7 +617,23 @@ window.ErpApp = (function ($) {
         if (typeof errors === 'object' && !Array.isArray(errors)) {
             $.each(errors, function (field, msg) {
                 if (!msg) return;
-                var $field = $context.find(`[name="${field}" i], #${field}`);
+                var safeField = (window.jQuery && $.escapeSelector) ? $.escapeSelector(field) : field.replace(/([ #;?%&,.+*~\':"!^$[\]()=>|\/@])/g, '\\$1');
+                var $field = $();
+                try {
+                    $field = $context.find(`[name="${safeField}" i], #${safeField}`);
+                } catch (selErr) {
+                    // Ignore selector parse error and use filter fallback
+                }
+                if (!$field.length) {
+                    $field = $context.find('input, select, textarea').filter(function () {
+                        var name = $(this).attr('name') || '';
+                        var id = $(this).attr('id') || '';
+                        return name.toLowerCase() === field.toLowerCase() ||
+                               id.toLowerCase() === field.toLowerCase() ||
+                               name.toLowerCase() === ('form.' + field).toLowerCase() ||
+                               id.toLowerCase() === ('form.' + field).toLowerCase();
+                    });
+                }
                 if ($field.length) {
                     $field.addClass('is-invalid');
                     var $parent = $field.closest('.input-group');
@@ -655,15 +731,21 @@ window.ErpApp = (function ($) {
             requestData = $form.serialize();
         }
 
+        var token = $('input[name="__RequestVerificationToken"]').first().val();
+        var headers = {
+            'X-Requested-With': 'XMLHttpRequest'
+        };
+        if (token) {
+            headers['RequestVerificationToken'] = token;
+        }
+
         $.ajax({
             url: url,
             type: method,
             data: requestData,
             contentType: contentType,
             processData: processData,
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest'
-            },
+            headers: headers,
             success: function (res) {
                 setButtonLoading($btn, false);
 

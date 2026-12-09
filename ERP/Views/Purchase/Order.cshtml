@@ -1,6 +1,10 @@
 @model PurchasePageViewModel<PurchaseOrder>
+@inject ERP.Interfaces.IBarcodeService BarcodeService
+@inject ERP.Interfaces.IPermissionService PermissionService
 @{
     ViewData["Title"] = "Purchase Order";
+    var barcodeSettings = await BarcodeService.GetSettingsAsync();
+    var canRegisterUnknown = barcodeSettings.AllowUnknownBarcodeRegistration && await PermissionService.HasPermissionAsync(User, "Barcode Management", "Edit");
 }
 
 @Html.AntiForgeryToken()
@@ -54,7 +58,7 @@
                             <th>Order No</th>
                             <th>Date</th>
                             <th>Supplier</th>
-                            <th>Grand Total</th>
+                            <th class="text-end">Grand Total</th>
                             <th>Status</th>
                             <th class="text-center no-print">Actions</th>
                         </tr>
@@ -66,7 +70,7 @@
                                 <td class="fw-bold text-primary">@o.OrderNumber</td>
                                 <td>@o.OrderDate.ToString("dd-MM-yyyy")</td>
                                 <td class="fw-semibold text-dark">@o.Supplier?.SupplierName</td>
-                                <td class="fw-bold text-dark">₹@o.GrandTotal.ToString("N2")</td>
+                                <td class="text-end fw-bold text-dark">₹@o.GrandTotal.ToString("N2")</td>
                                 @{
                                     var statusBadgeClass = o.Status switch
                                     {
@@ -78,9 +82,16 @@
                                     };
                                 }
                                 <td><span class="badge @statusBadgeClass">@o.Status</span></td>
-                                <td class="text-center no-print">
+                                <td class="text-center no-print text-nowrap">
                                     <div class="btn-group">
-                                        <button class="btn btn-sm btn-outline-success" onclick="convertOrderToInvoice(@o.Id)" title="Convert to invoice"><i class="fa-solid fa-file-invoice"></i></button>
+                                        @if (o.Status != "Cancelled" && o.Status != "Received" && o.Status != "Completed")
+                                        {
+                                            <button class="btn btn-sm btn-outline-info" onclick="convertOrderToGRN(@o.Id)" title="Create Goods Receipt Note (GRN)"><i class="fa-solid fa-truck-ramp-box"></i></button>
+                                        }
+                                        @if (o.Status != "Cancelled" && o.Status != "Completed")
+                                        {
+                                            <button class="btn btn-sm btn-outline-success" onclick="convertOrderToInvoice(@o.Id)" title="Convert to invoice"><i class="fa-solid fa-file-invoice"></i></button>
+                                        }
                                         <button class="btn btn-sm btn-outline-danger" onclick="deleteOrder(@o.Id)" title="Delete"><i class="fa-solid fa-trash"></i></button>
                                     </div>
                                 </td>
@@ -174,6 +185,31 @@
                 </div>
 
                 <hr />
+
+                @if (barcodeSettings.EnableBarcodeModule)
+                {
+                    <div class="card border border-info-subtle bg-info-subtle bg-opacity-10 rounded-3 mb-3">
+                        <div class="card-body py-2 px-3">
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-7 col-lg-6">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-dark text-white"><i class="fa-solid fa-barcode me-1"></i> Scan Item</span>
+                                        <input type="text" id="purchaseBarcodeInput" class="form-control font-monospace fw-bold"
+                                               placeholder="Scan barcode &amp; press Enter (F2)..." autocomplete="off" />
+                                        <button type="button" class="btn btn-primary" id="btnPurchaseScanAdd"><i class="fa-solid fa-plus me-1"></i> Add</button>
+                                        @if (barcodeSettings.EnableCameraScanning)
+                                        {
+                                            <button type="button" class="btn btn-outline-dark" id="btnPurchaseCameraScan" title="Camera Scan"><i class="fa-solid fa-camera"></i></button>
+                                        }
+                                    </div>
+                                </div>
+                                <div class="col-md-5 col-lg-6 text-md-end">
+                                    <span id="purchaseScanFeedback" class="small text-muted fw-semibold">Scan barcodes to add or increment PO quantity</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                }
 
                 <h5>Line Items</h5>
                 <div class="table-responsive mb-3">
@@ -357,7 +393,7 @@
             $('#listView').hide();
             $('#formView').show();
             $('#orderForm')[0].reset();
-            $('#OrderNumber').val("PO-" + Date.now().toString().slice(-6));
+            $('#OrderNumber').val(window.generateDocumentNumber("PO"));
             $('#itemsTable tbody').empty();
             $('#SupplierId').val('').trigger('change');
             $('#Status').val('Pending');
@@ -367,6 +403,7 @@
             $('#WithGST').prop('checked', false);
             $('.gst-column').hide();
             addRow();
+            setTimeout(function () { $('#purchaseBarcodeInput').focus(); }, 120);
         }
 
         function hideForm() {
@@ -528,6 +565,24 @@
             }
         }
 
+        $(function () {
+            if (window.ErpBarcode && document.getElementById('purchaseBarcodeInput')) {
+                ErpBarcode.attachVoucherScanner({
+                    mode: 'purchase',
+                    input: '#purchaseBarcodeInput',
+                    button: '#btnPurchaseScanAdd',
+                    cameraButton: '#btnPurchaseCameraScan',
+                    feedback: '#purchaseScanFeedback',
+                    allowUnknownRegistration: @(canRegisterUnknown ? "true" : "false"),
+                    getProductsList: function () { return productsList; },
+                    addRowFn: addRow,
+                    calcRowFn: calculateRow,
+                    calcTotalsFn: calculateTotals,
+                    withGstSelector: '#WithGST'
+                });
+            }
+        });
+
         function saveOrder() {
             var items = [];
             var isValid = true;
@@ -568,9 +623,9 @@
                 orderNumber: $('#OrderNumber').val(),
                 orderDate: $('#OrderDate').val(),
                 supplierId: parseInt(supplierId),
-                subTotal: parseFloat($('#lblSubTotal').text().replace('₹', '')) || 0,
-                taxAmount: parseFloat($('#lblTotalGST').text().replace('₹', '')) || 0,
-                grandTotal: parseFloat($('#lblGrandTotal').text().replace('₹', '')) || 0,
+                subTotal: window.parseCurrency($('#lblSubTotal').text()),
+                taxAmount: window.parseCurrency($('#lblTotalGST').text()),
+                grandTotal: window.parseCurrency($('#lblGrandTotal').text()),
                 status: $('#Status').val(),
                 documentPath: $('#DocumentPath').val(),
                 items: items,
@@ -609,6 +664,30 @@
                 id: id,
                 rowElement: '#row-' + id,
                 message: 'Do you want to delete this purchase order?'
+            });
+        }
+
+        function convertOrderToGRN(id) {
+            Swal.fire({
+                title: 'Create Goods Receipt Note (GRN)?',
+                text: 'This will generate a GRN for remaining unreceived quantities from this purchase order.',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#0ea5e9',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: 'Yes, create GRN!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    $.post('/Purchase/ConvertOrderToGRN', { id: id }, function(res) {
+                        if (res.success) {
+                            Swal.fire('Created!', res.message, 'success').then(() => {
+                                window.location.href = '/Purchase/GRN';
+                            });
+                        } else {
+                            Swal.fire('Error!', res.message || 'Creation failed.', 'error');
+                        }
+                    });
+                }
             });
         }
 
